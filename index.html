@@ -1,0 +1,3427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOLGAME — File Explorer Survival</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-desktop: #1b2838;
+      --bg-window: #ffffff;
+      --bg-toolbar: #f3f4f6;
+      --bg-sidebar: #f9fafb;
+      --bg-hover: #e5f3ff;
+      --bg-selected: #cce8ff;
+      --border-win: #d1d5db;
+      --border-selected: #99d1ff;
+      --text-primary: #111827;
+      --text-secondary: #4b5563;
+      --accent: #0067c0;
+    }
+
+    html.dark {
+      --bg-desktop: #0b0f17;
+      --bg-window: #191c22;
+      --bg-toolbar: #20242c;
+      --bg-sidebar: #14171d;
+      --bg-hover: #263244;
+      --bg-selected: #1e3a5f;
+      --border-win: #2f3542;
+      --border-selected: #3b82f6;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --accent: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-desktop);
+      color: var(--text-primary);
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .win-window {
+      background-color: var(--bg-window);
+      border: 1px solid var(--border-win);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .win-toolbar {
+      background-color: var(--bg-toolbar);
+      border-bottom: 1px solid var(--border-win);
+    }
+
+    .win-sidebar {
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border-win);
+    }
+
+    .win-statusbar {
+      background-color: var(--bg-toolbar);
+      border-top: 1px solid var(--border-win);
+    }
+
+    .win-item {
+      border: 1px solid transparent;
+      transition: background-color 0.1s ease, border-color 0.1s ease;
+    }
+
+    .win-item:hover {
+      background-color: var(--bg-hover);
+      border-color: var(--border-selected);
+    }
+
+    .win-item.selected {
+      background-color: var(--bg-selected);
+      border-color: var(--border-selected);
+    }
+
+    .win-btn {
+      border: 1px solid var(--border-win);
+      background-color: var(--bg-window);
+      color: var(--text-primary);
+      transition: all 0.12s ease;
+    }
+
+    .win-btn:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .win-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .win-input {
+      background-color: var(--bg-window);
+      border: 1px solid var(--border-win);
+      color: var(--text-primary);
+    }
+
+    .win-input:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.45);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 163, 175, 0.7);
+    }
+
+    @keyframes pulseDanger {
+      0%, 100% { box-shadow: inset 0 0 0 2px #dc2626; }
+      50% { box-shadow: inset 0 0 24px 2px rgba(220, 38, 38, 0.45); }
+    }
+
+    .danger-flash {
+      animation: pulseDanger 0.8s ease-in-out 2;
+    }
+
+    @keyframes popupShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-2px, 1px) rotate(-0.4deg); }
+      40% { transform: translate(2px, -1px) rotate(0.4deg); }
+      60% { transform: translate(-2px, -1px) rotate(-0.3deg); }
+      80% { transform: translate(2px, 1px) rotate(0.3deg); }
+    }
+
+    .ad-popup-shake {
+      animation: popupShake 0.45s ease-in-out 2;
+    }
+
+    .ad-popup-window {
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55), 0 16px 36px rgba(0, 0, 0, 0.5);
+      border: 2px solid #000080;
+    }
+
+    html.dark .ad-popup-window {
+      border-color: #f59e0b;
+    }
+
+    @keyframes tickerScroll {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .tray-ticker-text {
+      display: inline-block;
+      white-space: nowrap;
+      animation: tickerScroll 22s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- Desktop Background Area -->
+  <main class="flex-1 flex items-center justify-center p-2 sm:p-4 md:p-6">
+    <!-- Simulated Windows File Explorer Window -->
+    <div id="explorerWindow" class="win-window w-full max-w-7xl h-[90vh] min-h-[600px] flex flex-col overflow-hidden">
+
+      <!-- 1. Window Title Bar -->
+      <header class="win-toolbar px-3 py-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none">
+            <path d="M2 5C2 3.89543 2.89543 3 4 3H9.17157C9.70201 3 10.2107 3.21071 10.5858 3.58579L12 5H20C21.1046 5 22 5.89543 22 7V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V5Z" fill="#FBBF24"/>
+            <path d="M2 8H22V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V8Z" fill="#F59E0B"/>
+          </svg>
+          <span class="font-semibold text-xs sm:text-sm truncate tracking-tight">FOLGAME — File Explorer</span>
+          <span id="roundBadgeHeader" class="hidden sm:inline-block text-[11px] mono px-2 py-0.5 bg-blue-600 text-white font-semibold">READY</span>
+        </div>
+
+        <!-- Live Score & Controls Strip -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-2 text-xs mono px-2.5 py-1 border border-[var(--border-win)] bg-[var(--bg-window)]">
+            <span class="text-[var(--text-secondary)]">SCORE:</span>
+            <span id="hudScore" class="font-bold text-blue-600 dark:text-blue-400">0</span>
+            <span class="text-[var(--border-win)]">|</span>
+            <span class="text-[var(--text-secondary)]">BEST:</span>
+            <span id="hudBestScore" class="font-bold">0</span>
+            <span class="text-[var(--border-win)] hidden md:inline">|</span>
+            <span class="text-[var(--text-secondary)] hidden md:inline">ROUND:</span>
+            <span id="hudRound" class="font-bold hidden md:inline">1</span>
+          </div>
+
+          <!-- PX Live Account Trigger -->
+          <button id="btnOpenPxModal" type="button" class="win-btn px-2.5 py-1 text-xs font-medium flex items-center gap-1.5" title="PX Live Account, Achievements, Leaderboards & Title ID">
+            <span id="pxStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="pxHeaderLabel" class="max-w-[110px] truncate">PX Live: Offline</span>
+          </button>
+
+          <!-- Sound Toggle -->
+          <button id="btnToggleSound" type="button" class="win-btn p-1.5 text-xs" title="Toggle Sound Effects (M)" aria-label="Toggle Sound">
+            <span id="soundIcon">🔊</span>
+          </button>
+
+          <!-- Ad Popup Toggle -->
+          <button id="btnToggleAds" type="button" class="win-btn px-2 py-1 text-xs font-semibold" title="Toggle Annoying Desktop Ad Popups (A)" aria-label="Toggle Ads">
+            <span id="adsIcon">🪟 Ads: ON</span>
+          </button>
+
+          <!-- Dark Mode Toggle -->
+          <button id="btnToggleTheme" type="button" class="win-btn p-1.5 text-xs" title="Toggle Light/Dark Mode" aria-label="Toggle Theme">
+            <span id="themeIcon">🌙</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. Explorer Command Bar -->
+      <div class="win-toolbar px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1.5">
+          <button id="btnNewRun" type="button" class="win-btn px-2.5 py-1 font-medium flex items-center gap-1.5">
+            <span>▶</span> <span id="btnNewRunLabel">Start Run</span>
+          </button>
+          <button id="btnViewGrid" type="button" class="win-btn px-2 py-1 font-medium bg-blue-50 dark:bg-blue-950/40" title="Large Icons View">
+            ⊞ Grid
+          </button>
+          <button id="btnViewDetails" type="button" class="win-btn px-2 py-1 font-medium" title="Details List View">
+            ☰ Details
+          </button>
+          <button id="btnOpenAchievements" type="button" class="win-btn px-2.5 py-1 font-medium flex items-center gap-1">
+            <span>🏆</span> <span class="hidden sm:inline">Achievements</span>
+            <span id="badgeGamerscore" class="mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">0G</span>
+          </button>
+          <button id="btnOpenLeaderboards" type="button" class="win-btn px-2.5 py-1 font-medium flex items-center gap-1">
+            <span>📊</span> <span class="hidden sm:inline">Leaderboards</span>
+          </button>
+        </div>
+
+        <!-- Round Progress Indicator -->
+        <div id="roundObjectiveBar" class="flex items-center gap-2 text-xs">
+          <span id="hudThreatTier" class="mono text-[10px] font-bold px-1.5 py-0.5 bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40">TIER 1: SANDBOX</span>
+          <span class="text-[var(--text-secondary)]">Safe Folders Cleared:</span>
+          <span id="hudSafeCleared" class="mono font-bold px-2 py-0.5 border border-[var(--border-win)] bg-[var(--bg-window)]">0 / 0</span>
+          <span id="hudTimer" class="mono text-[var(--text-secondary)] hidden sm:inline">00:00</span>
+        </div>
+      </div>
+
+      <!-- 2B. Potion Inventory & Active Buffs Hotbar -->
+      <div id="potionHotbar" class="win-toolbar px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-[11px] uppercase tracking-wider text-[var(--text-secondary)] mr-1">🧪 Potions (1% Drop):</span>
+          <button id="btnUsePotionLuck" type="button" class="win-btn px-2 py-1 text-xs flex items-center gap-1.5" title="[1] 2x Luck Potion: Doubles safe folder points, grants a second-chance shield, and converts 1 unsafe folder into safe for this round.">
+            <span>🍀</span>
+            <span class="font-semibold">2x Luck</span>
+            <span id="qtyPotionLuck" class="mono font-bold px-1 bg-purple-600 text-white">0</span>
+            <span class="text-[10px] mono text-[var(--text-secondary)]">[1]</span>
+          </button>
+          <button id="btnUsePotionXray" type="button" class="win-btn px-2 py-1 text-xs flex items-center gap-1.5" title="[2] Unsafe File Scanner: Exposes all UNSAFE folders across the directory tree for the current round.">
+            <span>👁️</span>
+            <span class="font-semibold">Unsafe Scanner</span>
+            <span id="qtyPotionXray" class="mono font-bold px-1 bg-blue-600 text-white">0</span>
+            <span class="text-[10px] mono text-[var(--text-secondary)]">[2]</span>
+          </button>
+          <button id="btnUsePotionDefusal" type="button" class="win-btn px-2 py-1 text-xs flex items-center gap-1.5" title="[3] Antidote Elixir: Automatically neutralizes the next unsafe folder you open instead of Game Over.">
+            <span>🛡️</span>
+            <span class="font-semibold">Antidote</span>
+            <span id="qtyPotionDefusal" class="mono font-bold px-1 bg-emerald-600 text-white">0</span>
+            <span class="text-[10px] mono text-[var(--text-secondary)]">[3]</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div id="activeBuffBadges" class="flex flex-wrap items-center gap-1"></div>
+          <button id="btnTestPotionDrop" type="button" class="win-btn px-2 py-0.5 text-[10px] mono text-[var(--text-secondary)]" title="Simulate a 1% potion discovery to test potion mechanics">
+            [Test 1% Drop]
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Navigation & Breadcrumb Address Bar -->
+      <div class="win-toolbar px-3 py-1.5 flex items-center gap-2">
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btnNavBack" type="button" class="win-btn w-7 h-7 flex items-center justify-center text-sm" title="Back (Alt+Left / Backspace)" disabled>
+            ←
+          </button>
+          <button id="btnNavForward" type="button" class="win-btn w-7 h-7 flex items-center justify-center text-sm" title="Forward (Alt+Right)" disabled>
+            →
+          </button>
+          <button id="btnNavUp" type="button" class="win-btn w-7 h-7 flex items-center justify-center text-sm" title="Up one level" disabled>
+            ↑
+          </button>
+          <button id="btnNavRoot" type="button" class="win-btn px-2 h-7 flex items-center justify-center text-xs font-medium" title="Return to FOLGAME root" disabled>
+            FOLGAME
+          </button>
+        </div>
+
+        <!-- Breadcrumb Path Box -->
+        <div class="flex-1 flex items-center gap-1.5 px-2.5 h-7 border border-[var(--border-win)] bg-[var(--bg-window)] text-xs overflow-x-auto">
+          <span class="text-[var(--text-secondary)] shrink-0">💻</span>
+          <nav id="breadcrumbTrail" aria-label="Breadcrumb" class="flex items-center gap-1 whitespace-nowrap">
+            <span class="font-medium">This PC</span>
+            <span class="text-[var(--text-secondary)]">&gt;</span>
+            <span class="font-semibold">FOLGAME</span>
+          </nav>
+        </div>
+
+        <!-- Search / Filter Box -->
+        <div class="hidden md:flex items-center w-48 lg:w-60 h-7 px-2 border border-[var(--border-win)] bg-[var(--bg-window)]">
+          <input id="searchInput" type="text" placeholder="Filter current folder..." class="w-full bg-transparent text-xs focus:outline-none" />
+          <span class="text-xs text-[var(--text-secondary)]">🔍</span>
+        </div>
+      </div>
+
+      <!-- 4. Alert / Notification Banner (SAFE / DANGER / PX LIVE) -->
+      <div id="bannerContainer" class="hidden px-4 py-2.5 border-b border-[var(--border-win)] flex items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex items-center gap-2.5">
+          <span id="bannerIcon" class="text-lg">ℹ️</span>
+          <div>
+            <div id="bannerTitle" class="font-bold tracking-wide uppercase"></div>
+            <div id="bannerSubtitle" class="text-xs opacity-90"></div>
+          </div>
+        </div>
+        <div id="bannerActions" class="flex items-center gap-2 shrink-0"></div>
+      </div>
+
+      <!-- 5. Main Explorer Split Workspace -->
+      <div class="flex-1 flex min-h-0 overflow-hidden">
+
+        <!-- Left Navigation Tree Sidebar -->
+        <aside class="win-sidebar w-52 lg:w-60 shrink-0 hidden sm:flex flex-col justify-between overflow-y-auto p-2 text-xs">
+          <div>
+            <div class="px-2 py-1 font-semibold text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">Quick Access</div>
+            <div id="sidebarTree" class="mt-1 space-y-0.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Compact PX Live & FFT Telemetry Card -->
+          <div class="mt-4 p-2.5 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[11px] uppercase tracking-wider">PX Live Status</span>
+              <span id="sidebarPxBadge" class="px-1.5 py-0.5 text-[10px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300">OFFLINE</span>
+            </div>
+            <div id="sidebarPxGamertag" class="font-semibold truncate">Guest Player</div>
+            <div class="text-[11px] text-[var(--text-secondary)] flex justify-between">
+              <span>Title ID:</span>
+              <span id="sidebarTitleId" class="mono font-semibold">A1B2C3D4</span>
+            </div>
+            <div id="sidebarTitleWarning" class="text-[10px] text-amber-600 dark:text-amber-400 leading-tight">
+              Template Title ID (unapproved placeholder). Configure in PX Live settings.
+            </div>
+            <button id="btnSidebarSync" type="button" class="win-btn w-full py-1 text-[11px] font-medium mt-1">
+              Manage PX Live / Cloud Save
+            </button>
+          </div>
+        </aside>
+
+        <!-- Center Content Pane (Start Screen / Folder View / Game Over / Victory) -->
+        <section id="mainContentPane" class="flex-1 overflow-y-auto p-4 sm:p-6 relative" tabindex="0">
+          <!-- Dynamic screen content rendered here -->
+        </section>
+
+        <!-- Right Details / Image Preview Inspector Pane -->
+        <aside id="previewInspector" class="w-72 lg:w-96 shrink-0 border-l border-[var(--border-win)] bg-[var(--bg-sidebar)] hidden lg:flex flex-col overflow-y-auto p-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] pb-2 border-b border-[var(--border-win)] flex items-center justify-between">
+            <span>Preview &amp; File Inspector</span>
+            <span id="inspectorTypeTag" class="mono text-[10px] px-1.5 py-0.5 border border-[var(--border-win)]">IDLE</span>
+          </div>
+          <div id="inspectorBody" class="flex-1 flex flex-col justify-center items-center text-center py-6 text-xs text-[var(--text-secondary)]">
+            <svg class="w-16 h-16 mb-3 opacity-70" viewBox="0 0 24 24" fill="none">
+              <path d="M2 5C2 3.89543 2.89543 3 4 3H9.17157C9.70201 3 10.2107 3.21071 10.5858 3.58579L12 5H20C21.1046 5 22 5.89543 22 7V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V5Z" fill="#FBBF24"/>
+              <path d="M2 8H22V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V8Z" fill="#F59E0B"/>
+            </svg>
+            <p class="font-medium text-[var(--text-primary)]">Select or open a folder</p>
+            <p class="mt-1 max-w-[220px]">Hidden safety &amp; firearm metadata remain sealed until a folder is opened.</p>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 6. Explorer Bottom Status Bar -->
+      <footer class="win-statusbar px-3 py-1 flex items-center justify-between gap-3 text-[11px] text-[var(--text-secondary)] overflow-hidden">
+        <div class="flex items-center gap-3 shrink-0">
+          <span id="statusItemCount">1 item</span>
+          <span id="statusSelectionInfo">Ready</span>
+        </div>
+        <div class="flex-1 min-w-0 overflow-hidden hidden lg:block px-2 border-x border-[var(--border-win)]">
+          <div id="trayTicker" class="tray-ticker-text mono text-[10px] text-amber-700 dark:text-amber-300">
+            [SYS-TRAY] WARNING: 427 "FREE RAM" PACKETS DETECTED • [AD] DOWNLOAD BONZI-SCANNER.EXE? • [PX LIVE] CAMPAIGN TARGET: 120 LEVELS
+          </div>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <span class="hidden md:inline">Keys: Arrows move • Enter open • Backspace back • 1/2/3 potion • A ads</span>
+          <span id="statusStorageSync" class="mono">Storage: Local</span>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Annoying Retro Desktop Ad Popup Layer -->
+  <div id="adPopupLayer" class="fixed inset-0 z-40 pointer-events-none overflow-hidden"></div>
+
+  <!-- Toast Notification Stack (PX Live Achievements & 1% Potion Drops) -->
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <!-- Modal Backdrop for PX Live, Achievements, Leaderboards, and Image Lightbox -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-3 sm:p-6">
+    <div id="modalDialog" class="win-window w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="win-toolbar px-4 py-2.5 flex items-center justify-between">
+        <h2 id="modalTitle" class="font-bold text-sm">PX Live</h2>
+        <button id="btnCloseModal" type="button" class="win-btn px-2 py-0.5 text-xs font-bold">✕</button>
+      </div>
+      <div id="modalContent" class="p-4 sm:p-5 overflow-y-auto text-xs sm:text-sm space-y-4">
+        <!-- Dynamic modal body -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * MODULE 1: UPLOADED ASSETS & FFT BASELINE CONFIGURATION
+     * ============================================================================
+     * Uses the exact uploaded image assets and exact pxlive_template.fft baseline.
+     * Provides crisp vector/data-URI fallbacks matching the exact uploaded images
+     * in case sandboxed browser origins do not serve local relative files.
+     */
+    const UPLOADED_ASSETS = Object.freeze({
+      SAFE_TSUNAMI: {
+        id: 'safe_tsunami',
+        fileName: 'i-survived-the-japanese-tsunami-2011-1069x1536-1993967283.webp',
+        primarySrc: 'i-survived-the-japanese-tsunami-2011-1069x1536-1993967283.jpg',
+        altSrc: 'i-survived-the-japanese-tsunami-2011-1069x1536-1993967283.webp',
+        label: 'I Survived The Japanese Tsunami, 2011 (Safe)',
+        classification: 'safe',
+        weaponStatus: 'not_applicable'
+      },
+      UNSAFE_LOADED: {
+        id: 'unsafe_loaded',
+        fileName: 'gun-background-bsy62hos45cz3fh-2419768648.jpg',
+        primarySrc: 'gun-background-bsy62hos45ckz3fh-2419768648.jpg',
+        altSrc: 'gun-background-bsy62hos45cz3fh-2419768648.jpg',
+        label: 'Firearm Asset (Loaded)',
+        classification: 'unsafe',
+        weaponStatus: 'loaded'
+      },
+      UNSAFE_UNLOADED: {
+        id: 'unsafe_unloaded',
+        fileName: 'gun-background-bsy62hos45cz3fh-2419768648.webp',
+        primarySrc: 'gun-background-bsy62hos45ckz3fh-2419768648 (1).jpg',
+        altSrc: 'gun-background-bsy62hos45cz3fh-2419768648.webp',
+        label: 'Firearm Asset (NOT LOADED)',
+        classification: 'unsafe',
+        weaponStatus: 'unloaded'
+      }
+    });
+
+    /**
+     * Generates deterministic high-detail SVG data-URIs faithfully depicting each
+     * uploaded image asset if the browser cannot load local relative file paths.
+     */
+    function getAssetFallbackDataUri(assetId) {
+      if (assetId === 'safe_tsunami') {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 600">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#35526e"/>
+              <stop offset="45%" stop-color="#a8c3d8"/>
+              <stop offset="100%" stop-color="#194466"/>
+            </linearGradient>
+            <linearGradient id="wave" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e496b"/>
+              <stop offset="65%" stop-color="#0d2b45"/>
+              <stop offset="100%" stop-color="#e0f2fe"/>
+            </linearGradient>
+          </defs>
+          <rect width="420" height="600" fill="url(#sky)"/>
+          <text x="210" y="25" text-anchor="middle" fill="#ffffff" font-family="Georgia,serif" font-size="11" font-weight="bold" letter-spacing="1.2">THE NEW YORK TIMES BESTSELLING SERIES</text>
+          <rect x="28" y="34" width="364" height="68" rx="4" fill="#b91c1c" opacity="0.88"/>
+          <text x="210" y="85" text-anchor="middle" fill="#e5e7eb" font-family="Impact,Arial Black,sans-serif" font-size="56" stroke="#7f1d1d" stroke-width="2">I SURVIVED</text>
+          <text x="34" y="130" fill="#ffffff" font-family="Arial Black,sans-serif" font-size="21" stroke="#b45309" stroke-width="0.9">THE JAPANESE</text>
+          <text x="34" y="156" fill="#ffffff" font-family="Arial Black,sans-serif" font-size="21" stroke="#b45309" stroke-width="0.9">TSUNAMI, 2011</text>
+          <!-- Cooling Towers -->
+          <path d="M225 125 L255 125 L265 235 L215 235 Z" fill="#94a3b8" opacity="0.65"/>
+          <path d="M280 125 L310 125 L320 235 L270 235 Z" fill="#94a3b8" opacity="0.65"/>
+          <path d="M335 125 L365 125 L375 235 L325 235 Z" fill="#94a3b8" opacity="0.65"/>
+          <!-- Tsunami Wave -->
+          <path d="M0 315 Q120 220 255 290 T420 265 L420 600 L0 600 Z" fill="url(#wave)"/>
+          <path d="M0 355 Q150 295 300 350 T420 330 L420 600 L0 600 Z" fill="#e0f2fe" opacity="0.88"/>
+          <!-- Tilted Utility Pole -->
+          <line x1="125" y1="220" x2="178" y2="510" stroke="#1f2937" stroke-width="7"/>
+          <line x1="95" y1="265" x2="165" y2="252" stroke="#1f2937" stroke-width="4"/>
+          <line x1="102" y1="292" x2="172" y2="279" stroke="#1f2937" stroke-width="4"/>
+          <!-- Running Boy -->
+          <circle cx="285" cy="392" r="21" fill="#1f2937"/>
+          <rect x="262" y="416" width="46" height="72" rx="8" fill="#eab308"/>
+          <rect x="268" y="488" width="34" height="45" fill="#1e293b"/>
+          <text x="34" y="535" fill="#fed7aa" font-family="Georgia,serif" font-size="18" font-weight="bold">by Lauren</text>
+          <text x="34" y="558" fill="#fed7aa" font-family="Georgia,serif" font-size="18" font-weight="bold">Tarshis</text>
+          <rect x="135" y="566" width="150" height="22" fill="#dc2626"/>
+          <text x="210" y="582" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="13" font-weight="bold" letter-spacing="2">SCHOLASTIC</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      const isUnloaded = assetId === 'unsafe_unloaded';
+      const labelBlock = isUnloaded
+        ? `<text x="395" y="295" text-anchor="middle" fill="#000000" font-family="Arial Black,Impact,sans-serif" font-size="34" font-weight="900">NOT LOADED</text>`
+        : '';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 430">
+        <rect width="600" height="430" fill="#ffffff"/>
+        <g fill="#22252a" stroke="#111317" stroke-width="2">
+          <!-- Slide -->
+          <rect x="65" y="48" width="485" height="62" rx="4"/>
+          <rect x="65" y="106" width="485" height="16" fill="#32363e"/>
+          <!-- Sights -->
+          <rect x="75" y="38" width="22" height="10"/>
+          <rect x="520" y="38" width="16" height="10"/>
+          <!-- Grip -->
+          <path d="M95 122 L195 122 L145 375 L45 375 Z"/>
+          <!-- Trigger Guard -->
+          <path d="M195 122 L345 122 L345 190 L225 190 L205 155 Z" fill="none" stroke="#22252a" stroke-width="14"/>
+          <!-- Trigger -->
+          <path d="M255 125 Q245 158 265 178" fill="none" stroke="#111317" stroke-width="9" stroke-linecap="round"/>
+          <!-- Barrel Rail -->
+          <rect x="345" y="122" width="198" height="26"/>
+        </g>
+        ${labelBlock}
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    /**
+     * Baseline configuration from uploaded pxlive_template.fft + expanded FOLGAME achievements
+     */
+    const FFT_TEMPLATE_CONFIG = Object.freeze({
+      format: 'pxlive_tt',
+      version: 1,
+      id: 'example_game',
+      templateTitleId: 'A1B2C3D4',
+      templateTitleName: 'Example Game',
+      gameTitleName: 'FOLGAME',
+      achievements: [
+        {
+          id: 1,
+          name: 'First Steps',
+          description: 'Complete Round 1 of FOLGAME',
+          gamerscore: 10,
+          hidden: false
+        },
+        {
+          id: 2,
+          name: 'High Scorer',
+          description: 'Reach 10,000 points in FOLGAME',
+          gamerscore: 20,
+          hidden: false
+        },
+        {
+          id: 3,
+          name: 'Secret Master',
+          description: 'Clear a nested depth-2+ safe folder or survive 5 rounds',
+          gamerscore: 70,
+          hidden: true
+        },
+        {
+          id: 4,
+          name: 'Lucky Sip',
+          description: 'Find a rare 1% chance Potion inside a folder',
+          gamerscore: 25,
+          hidden: false
+        },
+        {
+          id: 5,
+          name: 'Alchemist',
+          description: 'Drink or use any Potion during a round',
+          gamerscore: 30,
+          hidden: false
+        },
+        {
+          id: 6,
+          name: 'X-Ray Vision',
+          description: 'Use an Unsafe File Scanner Potion to expose dangerous folders',
+          gamerscore: 40,
+          hidden: false
+        },
+        {
+          id: 7,
+          name: 'Deep Directory Diver',
+          description: 'Navigate into a nested subfolder 3+ levels deep and survive',
+          gamerscore: 25,
+          hidden: false
+        },
+        {
+          id: 8,
+          name: 'Survivor Streak',
+          description: 'Clear 5 consecutive rounds without triggering a hazard',
+          gamerscore: 50,
+          hidden: false
+        },
+        {
+          id: 9,
+          name: 'Unloaded Encounter',
+          description: 'Open an unsafe folder containing an UNLOADED firearm',
+          gamerscore: 15,
+          hidden: true
+        },
+        {
+          id: 10,
+          name: 'Master Explorer',
+          description: 'Reach 25,000 points in a single run',
+          gamerscore: 100,
+          hidden: false
+        }
+      ],
+      leaderboards: [
+        {
+          boxIndex: 0,
+          leaderboardId: 1,
+          name: 'High Scores',
+          scoreColumnId: 22,
+          aggregation: 'max',
+          sortOrder: 'DESC'
+        },
+        {
+          boxIndex: 1,
+          leaderboardId: 2,
+          name: 'Fastest Time',
+          scoreColumnId: 23,
+          aggregation: 'min',
+          sortOrder: 'ASC'
+        }
+      ]
+    });
+
+    /**
+     * ============================================================================
+     * MODULE 2: WEB AUDIO API SOUND SYNTHESIZER
+     * ============================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      ensureContext() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.08, delay = 0) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playClick() {
+        this.playTone(620, 'triangle', 0.05, 0.04, 0);
+      }
+
+      playSafe() {
+        this.playTone(523.25, 'sine', 0.14, 0.08, 0);
+        this.playTone(659.25, 'sine', 0.14, 0.08, 0.08);
+        this.playTone(783.99, 'sine', 0.22, 0.09, 0.16);
+      }
+
+      playDanger() {
+        this.playTone(165, 'sawtooth', 0.24, 0.12, 0);
+        this.playTone(130.81, 'sawtooth', 0.36, 0.14, 0.18);
+      }
+
+      playVictory() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          this.playTone(f, 'triangle', 0.18, 0.09, idx * 0.09);
+        });
+      }
+
+      playAchievement() {
+        this.playTone(880, 'sine', 0.15, 0.09, 0);
+        this.playTone(1174.66, 'sine', 0.28, 0.1, 0.1);
+      }
+
+      playPotion() {
+        this.playTone(587.33, 'triangle', 0.1, 0.08, 0);
+        this.playTone(880, 'sine', 0.12, 0.09, 0.07);
+        this.playTone(1318.51, 'sine', 0.24, 0.09, 0.14);
+      }
+
+      playAdPopup() {
+        this.playTone(980, 'square', 0.06, 0.04, 0);
+        this.playTone(740, 'square', 0.08, 0.04, 0.06);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 3: PX LIVE API CLIENT (STRICTLY FOLLOWING pxlive (1).md)
+     * ============================================================================
+     * Base URL: https://firefive.hienob.ir/xbl
+     * - Never invents endpoints
+     * - Uses Bearer token authentication
+     * - Never logs tokens or credentials
+     * - Validates Title ID (8-char uppercase hex) & checks /xbl/capabilities
+     * - Never reports success unless HTTP response confirms ok: true
+     */
+    class PXLiveService {
+      constructor() {
+        this.baseUrl = 'https://firefive.hienob.ir/xbl';
+        this.tokenKey = 'folgame_pxlive_session_token';
+        this.expiresKey = 'folgame_pxlive_expires_at';
+        this.titleIdKey = 'folgame_pxlive_title_id';
+
+        this.token = sessionStorage.getItem(this.tokenKey) || '';
+        this.expiresAt = Number(sessionStorage.getItem(this.expiresKey) || 0);
+        this.titleId = this.normalizeTitleId(localStorage.getItem(this.titleIdKey) || FFT_TEMPLATE_CONFIG.templateTitleId);
+
+        this.serviceOnline = false;
+        this.allowedTitles = [];
+        this.capabilities = [];
+        this.user = null;
+        this.identity = null;
+        this.lastError = '';
+        this.onSessionExpired = null;
+      }
+
+      normalizeTitleId(val) {
+        return String(val || '').trim().toUpperCase();
+      }
+
+      isValidHexTitleId(val) {
+        return /^[0-9A-F]{8}$/.test(this.normalizeTitleId(val));
+      }
+
+      setTitleId(newTitleId) {
+        const normalized = this.normalizeTitleId(newTitleId);
+        if (!this.isValidHexTitleId(normalized)) {
+          throw new Error('Invalid Title ID. Expected an 8-digit hexadecimal string.');
+        }
+        this.titleId = normalized;
+        localStorage.setItem(this.titleIdKey, normalized);
+        return normalized;
+      }
+
+      isTemplatePlaceholderTitleId() {
+        return this.titleId === FFT_TEMPLATE_CONFIG.templateTitleId;
+      }
+
+      isTitleApproved() {
+        if (!this.isValidHexTitleId(this.titleId)) return false;
+        if (this.allowedTitles.length > 0) {
+          return this.allowedTitles.some(t => String(t.titleId || '').toUpperCase() === this.titleId);
+        }
+        return !this.isTemplatePlaceholderTitleId();
+      }
+
+      isAuthenticated() {
+        if (!this.token) return false;
+        if (this.expiresAt && Date.now() >= this.expiresAt) {
+          this.clearSession('PX Live session expired. Please sign in again.');
+          return false;
+        }
+        return true;
+      }
+
+      clearSession(reason = '') {
+        this.token = '';
+        this.expiresAt = 0;
+        this.user = null;
+        this.identity = null;
+        sessionStorage.removeItem(this.tokenKey);
+        sessionStorage.removeItem(this.expiresKey);
+        if (reason) {
+          this.lastError = reason;
+        }
+      }
+
+      async request(path, options = {}) {
+        const {
+          method = 'GET',
+          query = null,
+          body = null,
+          auth = true
+        } = options;
+
+        const url = new URL(this.baseUrl + path);
+        if (query) {
+          Object.entries(query).forEach(([k, v]) => {
+            if (v !== undefined && v !== null && v !== '') {
+              url.searchParams.set(k, String(v));
+            }
+          });
+        }
+
+        const headers = {
+          'X-PXLive-Client': 'FOLGAME-Web/1.0'
+        };
+
+        if (auth) {
+          if (!this.isAuthenticated()) {
+            throw new Error('Authentication required. Please sign in to PX Live.');
+          }
+          headers['Authorization'] = `Bearer ${this.token}`;
+        }
+
+        const fetchOpts = { method, headers };
+        if (body !== null && method !== 'GET' && method !== 'HEAD' && method !== 'DELETE') {
+          headers['Content-Type'] = 'application/json';
+          fetchOpts.body = JSON.stringify(body);
+        }
+
+        let response;
+        try {
+          response = await fetch(url.toString(), fetchOpts);
+        } catch (networkErr) {
+          this.serviceOnline = false;
+          throw new Error('PX Live network unreachable (offline mode active).');
+        }
+
+        let payload = null;
+        const contentType = response.headers.get('content-type') || '';
+        if (response.status !== 204) {
+          if (contentType.includes('application/json')) {
+            payload = await response.json().catch(() => null);
+          } else {
+            const text = await response.text().catch(() => '');
+            payload = { ok: response.ok, error: text || `HTTP ${response.status}` };
+          }
+        } else {
+          payload = { ok: true };
+        }
+
+        if (response.status === 401) {
+          this.clearSession('PX Live session expired or invalid (HTTP 401).');
+          if (typeof this.onSessionExpired === 'function') {
+            this.onSessionExpired();
+          }
+          throw new Error((payload && payload.error) || 'PX Live session expired or invalid.');
+        }
+
+        if (!response.ok || (payload && payload.ok === false)) {
+          const msg = (payload && payload.error) || `PX Live request failed (HTTP ${response.status}).`;
+          throw new Error(msg);
+        }
+
+        return payload;
+      }
+
+      async checkCapabilities() {
+        try {
+          const data = await this.request('/capabilities', { auth: false });
+          this.serviceOnline = Boolean(data && data.ok);
+          this.allowedTitles = Array.isArray(data.allowedTitles) ? data.allowedTitles : [];
+          this.capabilities = Array.isArray(data.capabilities) ? data.capabilities : [];
+          return data;
+        } catch (err) {
+          this.serviceOnline = false;
+          throw err;
+        }
+      }
+
+      async login(username, password) {
+        const cleanUser = String(username || '').trim();
+        const cleanPass = String(password || '');
+        if (!cleanUser || !cleanPass) {
+          throw new Error('Username and password are required.');
+        }
+
+        const body = {
+          username: cleanUser,
+          password: cleanPass
+        };
+
+        if (this.isTitleApproved()) {
+          body.titleId = this.titleId;
+        }
+
+        const data = await this.request('/login', {
+          method: 'POST',
+          body,
+          auth: false
+        });
+
+        const issuedToken = data.accessToken || data.token || data.sessionToken;
+        if (!data.ok || !issuedToken) {
+          throw new Error('PX Live login did not return a valid session token.');
+        }
+
+        this.token = issuedToken;
+        this.expiresAt = Number(data.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000));
+        this.user = data.user || null;
+        this.identity = data.identity || null;
+        this.serviceOnline = true;
+        this.lastError = '';
+
+        sessionStorage.setItem(this.tokenKey, this.token);
+        sessionStorage.setItem(this.expiresKey, String(this.expiresAt));
+
+        return data;
+      }
+
+      async logout() {
+        try {
+          if (this.token) {
+            await this.request('/logout', { method: 'POST', body: {}, auth: true });
+          }
+        } finally {
+          this.clearSession('');
+        }
+      }
+
+      async fetchMe() {
+        const data = await this.request('/me', { method: 'GET', auth: true });
+        if (data && data.ok) {
+          this.user = data.user;
+          this.identity = data.identity;
+          this.serviceOnline = true;
+        }
+        return data;
+      }
+
+      async updatePresence(richPresenceText, state = 'online') {
+        if (!this.isAuthenticated() || !this.isTitleApproved()) {
+          return null;
+        }
+        return this.request('/presence', {
+          method: 'POST',
+          body: {
+            state,
+            richPresence: String(richPresenceText || 'Playing FOLGAME').slice(0, 128),
+            titleId: this.titleId
+          },
+          auth: true
+        });
+      }
+
+      async getAchievements() {
+        return this.request('/achievements', {
+          method: 'GET',
+          query: { titleId: this.titleId, maxItems: 100 },
+          auth: true
+        });
+      }
+
+      async unlockAchievement(achievementId) {
+        return this.request('/achievements/unlock', {
+          method: 'POST',
+          body: {
+            titleId: this.titleId,
+            achievementId: Math.trunc(Number(achievementId))
+          },
+          auth: true
+        });
+      }
+
+      async reportAchievementProgress(achievementId, progress, progressData = {}) {
+        return this.request('/achievements/progress', {
+          method: 'POST',
+          body: {
+            titleId: this.titleId,
+            achievementId: Math.trunc(Number(achievementId)),
+            progress: Math.max(0, Math.min(100, Math.round(Number(progress) || 0))),
+            progressData
+          },
+          auth: true
+        });
+      }
+
+      async getLeaderboard(leaderboardId) {
+        return this.request(`/leaderboards/${Math.trunc(Number(leaderboardId))}`, {
+          method: 'GET',
+          query: { titleId: this.titleId, startIndex: 0, maxItems: 20 },
+          auth: true
+        });
+      }
+
+      async submitLeaderboardScore(leaderboardId, score, aggregation) {
+        return this.request('/leaderboards/submit', {
+          method: 'POST',
+          body: {
+            titleId: this.titleId,
+            leaderboardId: Math.trunc(Number(leaderboardId)),
+            score: Number(score),
+            aggregation
+          },
+          auth: true
+        });
+      }
+
+      async getStorageQuota() {
+        return this.request('/title-storage/quota', {
+          method: 'GET',
+          query: { titleId: this.titleId },
+          auth: true
+        });
+      }
+
+      async downloadTitleStorageJson(filename) {
+        const url = new URL(`${this.baseUrl}/title-storage/files/${encodeURIComponent(filename)}`);
+        url.searchParams.set('titleId', this.titleId);
+
+        if (!this.isAuthenticated()) {
+          throw new Error('Authentication required.');
+        }
+
+        const response = await fetch(url.toString(), {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.token}`,
+            'X-PXLive-Client': 'FOLGAME-Web/1.0'
+          }
+        });
+
+        if (response.status === 404) {
+          return null;
+        }
+        if (response.status === 401) {
+          this.clearSession('PX Live session expired or invalid.');
+          if (typeof this.onSessionExpired === 'function') this.onSessionExpired();
+          throw new Error('PX Live session expired or invalid.');
+        }
+
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload || !payload.ok) {
+          throw new Error((payload && payload.error) || `Title storage download failed (HTTP ${response.status}).`);
+        }
+
+        const binaryStr = atob(payload.dataBase64 || '');
+        const bytes = Uint8Array.from(binaryStr, c => c.charCodeAt(0));
+        const decodedText = new TextDecoder().decode(bytes);
+        return JSON.parse(decodedText);
+      }
+
+      async uploadTitleStorageJson(filename, jsonObj) {
+        const jsonText = JSON.stringify(jsonObj);
+        const bytes = new TextEncoder().encode(jsonText);
+        if (bytes.length > 95 * 1024) {
+          throw new Error('Save file exceeds default 96 KiB decoded request limit (HTTP 413 protection).');
+        }
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const dataBase64 = btoa(binary);
+
+        return this.request(`/title-storage/files/${encodeURIComponent(filename)}`, {
+          method: 'PUT',
+          body: {
+            titleId: this.titleId,
+            contentType: 'application/json',
+            dataBase64
+          },
+          auth: true
+        });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 4: FOLGAME CORE DATA & PROCEDURAL DIRECTORY ENGINE
+     * ============================================================================
+     */
+    class FolgameEngine {
+      constructor() {
+        this.maxCampaignRounds = 120;
+        this.safeHintPools = [
+          'Wave_Survivor_Logs', 'Tsunami_Archive_2011', 'Safe_Backup_Copy',
+          'Calm_Water_Photos', 'Cleared_Docs', 'Verified_Snapshot',
+          'Dry_Storage', 'Shelter_Records', 'No_Firearms_Here',
+          'Quiet_Recovery', 'Coastal_Book_Scan', 'Green_Zone_Files'
+        ];
+        this.loadedHintPools = [
+          'Hot_Chamber_Bak', 'Live_Round_Cache', 'Armed_Vault_Dump',
+          'Trigger_Logs', 'Recoil_Archive', 'Loaded_Asset_Dir',
+          'Ballistics_Temp', 'Safety_Off_Copy', 'Range_Hot_Files'
+        ];
+        this.unloadedHintPools = [
+          'Empty_Mag_Backup', 'Cleared_Slide_Logs', 'Not_Loaded_Vault',
+          'Dry_Fire_Archive', 'Unloaded_Cache', 'No_Ammo_Folder',
+          'Rack_Checked_Bak', 'Safe_Rack_Dump'
+        ];
+        this.decoyHintPools = [
+          'System_Check', 'Temp_Bundle', 'Quarantine_Mix',
+          'Shadow_Index', 'Legacy_Sync', 'Unknown_Blob'
+        ];
+        this.folderNamePool = [
+          'Documents', 'Backup', 'Photos', 'System', 'Archive',
+          'Random Files', 'Temp', 'Logs', 'Cache', 'Recovery',
+          'Media', 'Exports', 'User_Data', 'Work_2026', 'Downloads',
+          'Projects', 'Snapshots', 'Config', 'Vault', 'Resources',
+          'Old_Drive', 'Desktop_Sync', 'Scans', 'Records', 'Kernel_Dump',
+          'Registry_Bak', 'Shadow_Copy', 'Quarantine', 'Hotfixes', 'Drivers',
+          'Binaries', 'Telemetry', 'Manifests', 'Certificates', 'Spooler'
+        ];
+        this.stats = this.loadLocalStats();
+        this.status = 'start';
+        this.round = 1;
+        this.score = 0;
+        this.consecutiveRoundsCleared = 0;
+        this.runStartTime = 0;
+        this.elapsedSeconds = 0;
+        this.rootNode = null;
+        this.currentFolderId = 'root';
+        this.selectedFolderId = null;
+        this.navHistory = ['root'];
+        this.navIndex = 0;
+        this.totalSafeInRound = 0;
+        this.openedSafeInRound = 0;
+        this.lastOpenedFolder = null;
+        this.failedFolder = null;
+        this.activeBuffs = {
+          luck2x: false,
+          xrayUnsafe: false,
+          antidoteCharges: 0
+        };
+      }
+
+      getThreatTier(roundNum) {
+        if (roundNum <= 2) return { tier: 1, label: 'TIER 1: SANDBOX' };
+        if (roundNum <= 10) return { tier: 2, label: 'TIER 2: ROUTINE' };
+        if (roundNum <= 25) return { tier: 3, label: 'TIER 3: ELEVATED' };
+        if (roundNum <= 50) return { tier: 4, label: 'TIER 4: HAZARDOUS' };
+        if (roundNum <= 85) return { tier: 5, label: 'TIER 5: CRITICAL' };
+        if (roundNum <= 120) return { tier: 6, label: 'TIER 6: NIGHTMARE' };
+        return { tier: 7, label: 'TIER 7: ENDLESS ABYSS' };
+      }
+
+      getRoundDifficulty(roundNum) {
+        if (roundNum === 1) {
+          // Level 1: easier safe ratio + 2 extra top-level folders (each with 1 subfolder)
+          return {
+            topCount: 3,
+            safeRatio: 0.86,
+            maxDepth: 2,
+            level1ExtraFolders: 2,
+            level2ExtraSubfolderCount: 0
+          };
+        }
+        if (roundNum === 2) {
+          // Level 2: harder than Round 1 (lower safe ratio + 1 extra folder with 2, 3, or 4 subfolders)
+          const extraSubCount = Math.floor(Math.random() * 3) + 2; // 2, 3, or 4
+          return {
+            topCount: 6,
+            safeRatio: 0.62,
+            maxDepth: 2,
+            level1ExtraFolders: 0,
+            level2ExtraSubfolderCount: extraSubCount
+          };
+        }
+        // Escalate steadily every level from Round 3 onward
+        const topCount = Math.min(6 + (roundNum - 2), 20);
+        const safeRatio = Math.max(0.18, 0.58 - (roundNum - 2) * 0.0085);
+        const maxDepth = roundNum <= 5 ? 2 : (roundNum <= 18 ? 3 : 4);
+        return {
+          topCount,
+          safeRatio,
+          maxDepth,
+          level1ExtraFolders: 0,
+          level2ExtraSubfolderCount: 0
+        };
+      }
+
+      generateRoundTree(roundNum) {
+        this.round = roundNum;
+        this.status = 'playing';
+        this.currentFolderId = 'root';
+        this.navHistory = ['root'];
+        this.navIndex = 0;
+        this.lastOpenedFolder = null;
+        this.failedFolder = null;
+        this.activeBuffs = {
+          luck2x: false,
+          xrayUnsafe: false,
+          antidoteCharges: 0
+        };
+
+        const diff = this.getRoundDifficulty(roundNum);
+        const topCount = diff.topCount;
+        const safeRatio = diff.safeRatio;
+        const maxDepth = diff.maxDepth;
+
+        const usedNames = new Set();
+        let idCounter = 1;
+
+        const pickUniqueName = (depth, isSafe, weaponStatus) => {
+          // Higher rounds introduce occasional ambiguous decoy names so players read carefully
+          const decoyChance = Math.min(0.35, Math.max(0, (roundNum - 4) * 0.012));
+          let primaryPool = this.safeHintPools;
+          if (!isSafe) {
+            primaryPool = weaponStatus === 'unloaded' ? this.unloadedHintPools : this.loadedHintPools;
+          }
+
+          const candidates = (depth === 1 && Math.random() < decoyChance)
+            ? this.shuffle([...this.decoyHintPools, ...primaryPool])
+            : this.shuffle(primaryPool);
+
+          for (const base of candidates) {
+            const name = depth > 1 ? `${base}_L${roundNum}_${idCounter}` : base;
+            if (!usedNames.has(name)) {
+              usedNames.add(name);
+              return name;
+            }
+          }
+          const fallback = `${isSafe ? 'Safe' : 'Hazard'}_${roundNum}_${idCounter}`;
+          usedNames.add(fallback);
+          return fallback;
+        };
+
+        let safeTotal = 0;
+
+        const createFolderNode = (parentPath, depth, isSafe) => {
+          const weaponStatus = isSafe
+            ? 'not_applicable'
+            : (Math.random() < Math.min(0.85, 0.45 + roundNum * 0.004) ? 'loaded' : 'unloaded');
+          const folderName = pickUniqueName(depth, isSafe, weaponStatus);
+          const nodeId = `fld_${idCounter++}`;
+          const fullPath = `${parentPath}/${folderName}`;
+          if (isSafe) safeTotal += 1;
+
+          return {
+            id: nodeId,
+            folderName,
+            path: fullPath,
+            depth,
+            parentId: parentPath === 'FOLGAME' ? 'root' : null,
+            isSafe,
+            weaponStatus,
+            images: this.buildFolderImages(isSafe, weaponStatus),
+            opened: false,
+            modifiedAt: this.generateFakeTimestamp(),
+            children: []
+          };
+        };
+
+        const buildChildren = (parentPath, depth, count, forceAtLeastOneSafe) => {
+          const nodes = [];
+          const safeFlags = [];
+
+          for (let i = 0; i < count; i++) {
+            safeFlags.push(Math.random() < safeRatio);
+          }
+
+          if (forceAtLeastOneSafe && !safeFlags.some(Boolean)) {
+            safeFlags[Math.floor(Math.random() * count)] = true;
+          }
+          if (roundNum !== 2 && count >= 2 && safeFlags.every(Boolean)) {
+            safeFlags[Math.floor(Math.random() * count)] = false;
+          }
+
+          const randomizedFlags = this.shuffle(safeFlags);
+
+          for (let i = 0; i < count; i++) {
+            const node = createFolderNode(parentPath, depth, randomizedFlags[i]);
+
+            if (depth < maxDepth && (node.isSafe || Math.random() < Math.min(0.65, 0.25 + roundNum * 0.004))) {
+              const subCount = Math.min(2 + Math.floor(Math.random() * (roundNum > 15 ? 3 : 2)), 4);
+              node.children = buildChildren(node.path, depth + 1, subCount, node.isSafe);
+              node.children.forEach(c => { c.parentId = node.id; });
+            }
+
+            nodes.push(node);
+          }
+
+          return this.shuffle(nodes);
+        };
+
+        const rootChildren = buildChildren('FOLGAME', 1, topCount, true);
+        rootChildren.forEach(c => { c.parentId = 'root'; });
+
+        // Level 1 only: add 2 extra top-level folders, each with 1 subfolder
+        if (roundNum === 1 && diff.level1ExtraFolders > 0) {
+          for (let i = 0; i < diff.level1ExtraFolders; i++) {
+            const extraSafe = Math.random() < safeRatio;
+            const extraFolder = createFolderNode('FOLGAME', 1, extraSafe);
+            extraFolder.parentId = 'root';
+            extraFolder.children = buildChildren(extraFolder.path, 2, 1, extraSafe);
+            extraFolder.children.forEach(c => { c.parentId = extraFolder.id; });
+            rootChildren.push(extraFolder);
+          }
+        }
+
+        // Level 2: add 1 extra folder with 2, 3, or 4 subfolders
+        if (roundNum === 2 && diff.level2ExtraSubfolderCount > 0) {
+          const extraSafe = Math.random() < safeRatio;
+          const extraFolder = createFolderNode('FOLGAME', 1, extraSafe);
+          extraFolder.parentId = 'root';
+          extraFolder.children = buildChildren(
+            extraFolder.path,
+            2,
+            diff.level2ExtraSubfolderCount,
+            extraSafe
+          );
+          extraFolder.children.forEach(c => { c.parentId = extraFolder.id; });
+          rootChildren.push(extraFolder);
+        }
+
+        const shuffledRoot = this.shuffle(rootChildren);
+
+        this.rootNode = {
+          id: 'root',
+          folderName: 'FOLGAME',
+          path: 'FOLGAME',
+          depth: 0,
+          parentId: null,
+          isSafe: true,
+          weaponStatus: 'not_applicable',
+          images: [],
+          opened: true,
+          modifiedAt: 'Today, 20:09',
+          children: shuffledRoot
+        };
+
+        this.totalSafeInRound = safeTotal;
+        this.openedSafeInRound = 0;
+        this.selectedFolderId = shuffledRoot[0] ? shuffledRoot[0].id : null;
+      }
+
+      loadLocalStats() {
+        try {
+          const raw = localStorage.getItem('folgame_player_stats_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              highScore: Number(parsed.highScore || 0),
+              fastestClearSeconds: parsed.fastestClearSeconds != null ? Number(parsed.fastestClearSeconds) : null,
+              highestRound: Number(parsed.highestRound || 0),
+              totalSafeOpened: Number(parsed.totalSafeOpened || 0),
+              totalRunsPlayed: Number(parsed.totalRunsPlayed || 0),
+              potionsFound: Number(parsed.potionsFound || 0),
+              potionsUsed: Number(parsed.potionsUsed || 0),
+              potions: {
+                luck_2x: Number((parsed.potions && parsed.potions.luck_2x) || 0),
+                xray_unsafe: Number((parsed.potions && parsed.potions.xray_unsafe) || 0),
+                defusal_elixir: Number((parsed.potions && parsed.potions.defusal_elixir) || 0)
+              },
+              unlockedAchievementIds: Array.isArray(parsed.unlockedAchievementIds) ? parsed.unlockedAchievementIds : []
+            };
+          }
+        } catch (_) {}
+        return {
+          highScore: 0,
+          fastestClearSeconds: null,
+          highestRound: 0,
+          totalSafeOpened: 0,
+          totalRunsPlayed: 0,
+          potionsFound: 0,
+          potionsUsed: 0,
+          potions: {
+            luck_2x: 0,
+            xray_unsafe: 0,
+            defusal_elixir: 0
+          },
+          unlockedAchievementIds: []
+        };
+      }
+
+      saveLocalStats() {
+        try {
+          localStorage.setItem('folgame_player_stats_v1', JSON.stringify(this.stats));
+        } catch (_) {}
+      }
+
+      mergeRemoteStats(remoteStats) {
+        if (!remoteStats || typeof remoteStats !== 'object') return false;
+        let changed = false;
+
+        if (Number(remoteStats.highScore || 0) > this.stats.highScore) {
+          this.stats.highScore = Number(remoteStats.highScore);
+          changed = true;
+        }
+        if (
+          remoteStats.fastestClearSeconds != null &&
+          (this.stats.fastestClearSeconds == null || Number(remoteStats.fastestClearSeconds) < this.stats.fastestClearSeconds)
+        ) {
+          this.stats.fastestClearSeconds = Number(remoteStats.fastestClearSeconds);
+          changed = true;
+        }
+        if (Number(remoteStats.highestRound || 0) > this.stats.highestRound) {
+          this.stats.highestRound = Number(remoteStats.highestRound);
+          changed = true;
+        }
+        if (Number(remoteStats.totalSafeOpened || 0) > this.stats.totalSafeOpened) {
+          this.stats.totalSafeOpened = Number(remoteStats.totalSafeOpened);
+          changed = true;
+        }
+        if (Number(remoteStats.totalRunsPlayed || 0) > this.stats.totalRunsPlayed) {
+          this.stats.totalRunsPlayed = Number(remoteStats.totalRunsPlayed);
+          changed = true;
+        }
+        if (Number(remoteStats.potionsFound || 0) > this.stats.potionsFound) {
+          this.stats.potionsFound = Number(remoteStats.potionsFound);
+          changed = true;
+        }
+        if (Number(remoteStats.potionsUsed || 0) > this.stats.potionsUsed) {
+          this.stats.potionsUsed = Number(remoteStats.potionsUsed);
+          changed = true;
+        }
+        if (remoteStats.potions && typeof remoteStats.potions === 'object') {
+          ['luck_2x', 'xray_unsafe', 'defusal_elixir'].forEach(key => {
+            const remoteQty = Number(remoteStats.potions[key] || 0);
+            if (remoteQty > (this.stats.potions[key] || 0)) {
+              this.stats.potions[key] = remoteQty;
+              changed = true;
+            }
+          });
+        }
+        if (Array.isArray(remoteStats.unlockedAchievementIds)) {
+          const mergedSet = new Set([
+            ...this.stats.unlockedAchievementIds,
+            ...remoteStats.unlockedAchievementIds.map(Number)
+          ]);
+          if (mergedSet.size !== this.stats.unlockedAchievementIds.length) {
+            this.stats.unlockedAchievementIds = Array.from(mergedSet);
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          this.saveLocalStats();
+        }
+        return changed;
+      }
+
+      grantRandomPotion() {
+        const pool = [
+          {
+            id: 'luck_2x',
+            name: '2x Luck Potion',
+            icon: '🍀',
+            description: 'Doubles safe folder points, converts 1 unsafe folder into safe, and grants a luck shield!'
+          },
+          {
+            id: 'xray_unsafe',
+            name: 'Unsafe File Scanner Potion',
+            icon: '👁️',
+            description: 'Exposes all UNSAFE folders in the directory tree for the current round!'
+          },
+          {
+            id: 'defusal_elixir',
+            name: 'Antidote Elixir',
+            icon: '🛡️',
+            description: 'Neutralizes the next unsafe folder you open instead of Game Over!'
+          }
+        ];
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        this.stats.potions[chosen.id] = (this.stats.potions[chosen.id] || 0) + 1;
+        this.stats.potionsFound = (this.stats.potionsFound || 0) + 1;
+
+        const newlyUnlocked = [];
+        if (!this.stats.unlockedAchievementIds.includes(4)) {
+          this.stats.unlockedAchievementIds.push(4);
+          newlyUnlocked.push(4);
+        }
+        this.saveLocalStats();
+        return { potion: chosen, newlyUnlocked };
+      }
+
+      usePotion(potionId) {
+        if (this.status !== 'playing') {
+          return { ok: false, error: 'Potions can only be used during an active round.' };
+        }
+        const qty = Number((this.stats.potions && this.stats.potions[potionId]) || 0);
+        if (qty <= 0) {
+          return { ok: false, error: 'You do not have any of that potion in your inventory.' };
+        }
+
+        if (potionId === 'luck_2x' && this.activeBuffs.luck2x) {
+          return { ok: false, error: '2x Luck Potion is already active for this round.' };
+        }
+        if (potionId === 'xray_unsafe' && this.activeBuffs.xrayUnsafe) {
+          return { ok: false, error: 'Unsafe File Scanner is already active for this round.' };
+        }
+
+        this.stats.potions[potionId] = qty - 1;
+        this.stats.potionsUsed = (this.stats.potionsUsed || 0) + 1;
+
+        const newlyUnlocked = [];
+        if (!this.stats.unlockedAchievementIds.includes(5)) {
+          this.stats.unlockedAchievementIds.push(5);
+          newlyUnlocked.push(5);
+        }
+
+        let summary = '';
+        if (potionId === 'luck_2x') {
+          this.activeBuffs.luck2x = true;
+          const current = this.getCurrentFolder();
+          let targetUnsafe = current
+            ? current.children.find(c => !c.opened && !c.isSafe)
+            : null;
+          if (!targetUnsafe && this.rootNode) {
+            const collectUnsafe = (node) => {
+              if (node.id !== 'root' && !node.opened && !node.isSafe) return node;
+              for (const ch of node.children) {
+                const found = collectUnsafe(ch);
+                if (found) return found;
+              }
+              return null;
+            };
+            targetUnsafe = collectUnsafe(this.rootNode);
+          }
+          if (targetUnsafe) {
+            targetUnsafe.isSafe = true;
+            targetUnsafe.weaponStatus = 'not_applicable';
+            targetUnsafe.images = this.buildFolderImages(true, 'not_applicable');
+            this.totalSafeInRound += 1;
+            summary = `2x Luck active! Safe folder points doubled and "${targetUnsafe.folderName}" was purified into a SAFE folder.`;
+          } else {
+            summary = '2x Luck active! All safe folder points are doubled for this round.';
+          }
+        } else if (potionId === 'xray_unsafe') {
+          this.activeBuffs.xrayUnsafe = true;
+          if (!this.stats.unlockedAchievementIds.includes(6)) {
+            this.stats.unlockedAchievementIds.push(6);
+            newlyUnlocked.push(6);
+          }
+          summary = 'Unsafe File Scanner active! All UNSAFE folders are now marked with [X-RAY: UNSAFE].';
+        } else if (potionId === 'defusal_elixir') {
+          this.activeBuffs.antidoteCharges += 1;
+          summary = `Antidote Elixir active! Next unsafe folder triggered will be neutralized (${this.activeBuffs.antidoteCharges} charge).`;
+        }
+
+        this.saveLocalStats();
+        return { ok: true, potionId, summary, newlyUnlocked };
+      }
+
+      shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      buildFolderImages(isSafe, weaponStatus) {
+        const count = Math.floor(Math.random() * 3) + 1;
+        const images = [];
+
+        if (isSafe) {
+          const safeNames = [
+            UPLOADED_ASSETS.SAFE_TSUNAMI.fileName,
+            'archive_cover_2011.webp',
+            'survivor_edition_scan.webp'
+          ];
+          for (let i = 0; i < count; i++) {
+            images.push({
+              asset: UPLOADED_ASSETS.SAFE_TSUNAMI,
+              displayName: i === 0 ? UPLOADED_ASSETS.SAFE_TSUNAMI.fileName : safeNames[i],
+              sizeKb: 412 + i * 84
+            });
+          }
+        } else {
+          const primaryAsset = weaponStatus === 'unloaded'
+            ? UPLOADED_ASSETS.UNSAFE_UNLOADED
+            : UPLOADED_ASSETS.UNSAFE_LOADED;
+
+          images.push({
+            asset: primaryAsset,
+            displayName: primaryAsset.fileName,
+            sizeKb: weaponStatus === 'unloaded' ? 286 : 318
+          });
+
+          for (let i = 1; i < count; i++) {
+            const extraAsset = Math.random() < 0.5
+              ? primaryAsset
+              : (weaponStatus === 'unloaded'
+                ? UPLOADED_ASSETS.UNSAFE_LOADED
+                : UPLOADED_ASSETS.UNSAFE_UNLOADED);
+            images.push({
+              asset: extraAsset,
+              displayName: `evidence_${i + 1}_${extraAsset.fileName}`,
+              sizeKb: 240 + i * 65
+            });
+          }
+        }
+
+        return images;
+      }
+
+      startNewRun() {
+        this.round = 1;
+        this.score = 0;
+        this.consecutiveRoundsCleared = 0;
+        this.runStartTime = Date.now();
+        this.elapsedSeconds = 0;
+        this.stats.totalRunsPlayed += 1;
+        this.saveLocalStats();
+        this.generateRoundTree(1);
+      }
+
+      generateFakeTimestamp() {
+        const days = ['Today', 'Yesterday', '12/19/2026', '12/15/2026', '11/28/2026'];
+        const day = days[Math.floor(Math.random() * days.length)];
+        const hr = String(Math.floor(Math.random() * 12) + 8).padStart(2, '0');
+        const min = String(Math.floor(Math.random() * 60)).padStart(2, '0');
+        return `${day}, ${hr}:${min}`;
+      }
+
+      findNodeById(id, node = this.rootNode) {
+        if (!node) return null;
+        if (node.id === id) return node;
+        for (const child of node.children) {
+          const found = this.findNodeById(id, child);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      getCurrentFolder() {
+        return this.findNodeById(this.currentFolderId) || this.rootNode;
+      }
+
+      getAncestors(nodeId) {
+        const chain = [];
+        let curr = this.findNodeById(nodeId);
+        while (curr) {
+          chain.unshift(curr);
+          curr = curr.parentId ? this.findNodeById(curr.parentId) : null;
+        }
+        return chain;
+      }
+
+      navigateToFolder(folderId, pushHistory = true) {
+        const target = this.findNodeById(folderId);
+        if (!target) return null;
+
+        this.currentFolderId = target.id;
+        this.selectedFolderId = target.children[0] ? target.children[0].id : null;
+
+        if (pushHistory) {
+          this.navHistory = this.navHistory.slice(0, this.navIndex + 1);
+          if (this.navHistory[this.navHistory.length - 1] !== target.id) {
+            this.navHistory.push(target.id);
+            this.navIndex = this.navHistory.length - 1;
+          }
+        }
+        return target;
+      }
+
+      canGoBack() {
+        return this.navIndex > 0;
+      }
+
+      canGoForward() {
+        return this.navIndex < this.navHistory.length - 1;
+      }
+
+      goBack() {
+        if (!this.canGoBack()) return null;
+        this.navIndex -= 1;
+        return this.navigateToFolder(this.navHistory[this.navIndex], false);
+      }
+
+      goForward() {
+        if (!this.canGoForward()) return null;
+        this.navIndex += 1;
+        return this.navigateToFolder(this.navHistory[this.navIndex], false);
+      }
+
+      goUp() {
+        const curr = this.getCurrentFolder();
+        if (!curr || !curr.parentId) return null;
+        return this.navigateToFolder(curr.parentId, true);
+      }
+
+      openFolder(folderId) {
+        const folder = this.findNodeById(folderId);
+        if (!folder || folder.id === 'root') return null;
+
+        this.navigateToFolder(folder.id, true);
+
+        if (this.status !== 'playing') {
+          return { type: 'inspect', folder };
+        }
+
+        if (folder.opened && folder.isSafe) {
+          this.lastOpenedFolder = folder;
+          return { type: 'revisit_safe', folder };
+        }
+
+        folder.opened = true;
+        this.lastOpenedFolder = folder;
+
+        if (folder.isSafe === true) {
+          this.openedSafeInRound += 1;
+          this.stats.totalSafeOpened += 1;
+
+          const depthMultiplier = 1 + (folder.depth - 1) * 0.5;
+          const imageBonus = folder.images.length * 150;
+          const luckMultiplier = this.activeBuffs.luck2x ? 2 : 1;
+          const pointsEarned = Math.round(((500 * this.round * depthMultiplier) + imageBonus) * luckMultiplier);
+          this.score += pointsEarned;
+
+          if (this.score > this.stats.highScore) {
+            this.stats.highScore = this.score;
+          }
+          if (this.round > this.stats.highestRound) {
+            this.stats.highestRound = this.round;
+          }
+
+          const newlyEarnedAchievements = [];
+          if (this.score >= 10000 && !this.stats.unlockedAchievementIds.includes(2)) {
+            this.stats.unlockedAchievementIds.push(2);
+            newlyEarnedAchievements.push(2);
+          }
+          if (this.score >= 25000 && !this.stats.unlockedAchievementIds.includes(10)) {
+            this.stats.unlockedAchievementIds.push(10);
+            newlyEarnedAchievements.push(10);
+          }
+          if (folder.depth >= 2 && !this.stats.unlockedAchievementIds.includes(3)) {
+            this.stats.unlockedAchievementIds.push(3);
+            newlyEarnedAchievements.push(3);
+          }
+          if (folder.depth >= 3 && !this.stats.unlockedAchievementIds.includes(7)) {
+            this.stats.unlockedAchievementIds.push(7);
+            newlyEarnedAchievements.push(7);
+          }
+
+          let droppedPotion = null;
+          const dropChance = this.activeBuffs.luck2x ? 0.02 : 0.01;
+          if (Math.random() < dropChance) {
+            const dropResult = this.grantRandomPotion();
+            droppedPotion = dropResult.potion;
+            dropResult.newlyUnlocked.forEach(id => {
+              if (!newlyEarnedAchievements.includes(id)) {
+                newlyEarnedAchievements.push(id);
+              }
+            });
+          }
+
+          const roundCleared = this.openedSafeInRound >= this.totalSafeInRound;
+          let clearBonus = 0;
+          if (roundCleared) {
+            this.status = 'round_clear';
+            this.consecutiveRoundsCleared += 1;
+            clearBonus = 1000 * this.round * luckMultiplier;
+            this.score += clearBonus;
+            if (this.score > this.stats.highScore) {
+              this.stats.highScore = this.score;
+            }
+            if (this.score >= 10000 && !this.stats.unlockedAchievementIds.includes(2)) {
+              this.stats.unlockedAchievementIds.push(2);
+              newlyEarnedAchievements.push(2);
+            }
+            if (this.score >= 25000 && !this.stats.unlockedAchievementIds.includes(10)) {
+              this.stats.unlockedAchievementIds.push(10);
+              newlyEarnedAchievements.push(10);
+            }
+            if (this.round >= 1 && !this.stats.unlockedAchievementIds.includes(1)) {
+              this.stats.unlockedAchievementIds.push(1);
+              newlyEarnedAchievements.push(1);
+            }
+            if (this.round >= 5 && !this.stats.unlockedAchievementIds.includes(3)) {
+              this.stats.unlockedAchievementIds.push(3);
+              newlyEarnedAchievements.push(3);
+            }
+            if (this.consecutiveRoundsCleared >= 5 && !this.stats.unlockedAchievementIds.includes(8)) {
+              this.stats.unlockedAchievementIds.push(8);
+              newlyEarnedAchievements.push(8);
+            }
+            const clearDuration = Math.max(1, Math.floor((Date.now() - this.runStartTime) / 1000));
+            if (this.stats.fastestClearSeconds == null || clearDuration < this.stats.fastestClearSeconds) {
+              this.stats.fastestClearSeconds = clearDuration;
+            }
+          }
+
+          this.saveLocalStats();
+
+          return {
+            type: roundCleared ? 'round_clear' : 'safe',
+            folder,
+            pointsEarned,
+            clearBonus,
+            droppedPotion,
+            newlyEarnedAchievements
+          };
+        } else {
+          const newlyEarnedAchievements = [];
+          if (folder.weaponStatus === 'unloaded' && !this.stats.unlockedAchievementIds.includes(9)) {
+            this.stats.unlockedAchievementIds.push(9);
+            newlyEarnedAchievements.push(9);
+          }
+
+          if (this.activeBuffs.antidoteCharges > 0) {
+            this.activeBuffs.antidoteCharges -= 1;
+            this.saveLocalStats();
+            return {
+              type: 'neutralized',
+              folder,
+              reason: 'Antidote Elixir neutralized the firearm hazard!',
+              newlyEarnedAchievements
+            };
+          }
+
+          if (this.activeBuffs.luck2x) {
+            this.activeBuffs.luck2x = false;
+            this.saveLocalStats();
+            return {
+              type: 'neutralized',
+              folder,
+              reason: '2x Luck second-chance shield saved you from the firearm hazard (buff consumed)!',
+              newlyEarnedAchievements
+            };
+          }
+
+          this.status = 'gameover';
+          this.consecutiveRoundsCleared = 0;
+          this.failedFolder = folder;
+          this.saveLocalStats();
+
+          return {
+            type: 'danger',
+            folder,
+            newlyEarnedAchievements
+          };
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * MODULE 5: UI CONTROLLER & APPLICATION ORCHESTRATOR
+     * ============================================================================
+     */
+    class FolgameApp {
+      constructor() {
+        this.sound = new SoundEngine();
+        this.px = new PXLiveService();
+        this.game = new FolgameEngine();
+
+        this.viewMode = 'grid'; // 'grid' | 'details'
+        this.searchQuery = '';
+        this.timerInterval = null;
+        this.adSpawnerInterval = null;
+        this.adsEnabled = localStorage.getItem('folgame_ads_enabled') !== 'false';
+        this.activeAdCount = 0;
+        this.remoteAchievements = null;
+        this.pxStatusMessage = 'Checking PX Live service...';
+
+        this.cacheDom();
+        this.bindEvents();
+        this.initTheme();
+        this.initApp();
+      }
+
+      cacheDom() {
+        this.dom = {
+          explorerWindow: document.getElementById('explorerWindow'),
+          roundBadgeHeader: document.getElementById('roundBadgeHeader'),
+          hudScore: document.getElementById('hudScore'),
+          hudBestScore: document.getElementById('hudBestScore'),
+          hudRound: document.getElementById('hudRound'),
+          hudThreatTier: document.getElementById('hudThreatTier'),
+          hudSafeCleared: document.getElementById('hudSafeCleared'),
+          hudTimer: document.getElementById('hudTimer'),
+          btnUsePotionLuck: document.getElementById('btnUsePotionLuck'),
+          btnUsePotionXray: document.getElementById('btnUsePotionXray'),
+          btnUsePotionDefusal: document.getElementById('btnUsePotionDefusal'),
+          qtyPotionLuck: document.getElementById('qtyPotionLuck'),
+          qtyPotionXray: document.getElementById('qtyPotionXray'),
+          qtyPotionDefusal: document.getElementById('qtyPotionDefusal'),
+          activeBuffBadges: document.getElementById('activeBuffBadges'),
+          btnTestPotionDrop: document.getElementById('btnTestPotionDrop'),
+          adPopupLayer: document.getElementById('adPopupLayer'),
+          toastStack: document.getElementById('toastStack'),
+          btnOpenPxModal: document.getElementById('btnOpenPxModal'),
+          pxStatusDot: document.getElementById('pxStatusDot'),
+          pxHeaderLabel: document.getElementById('pxHeaderLabel'),
+          btnToggleSound: document.getElementById('btnToggleSound'),
+          soundIcon: document.getElementById('soundIcon'),
+          btnToggleAds: document.getElementById('btnToggleAds'),
+          adsIcon: document.getElementById('adsIcon'),
+          btnToggleTheme: document.getElementById('btnToggleTheme'),
+          themeIcon: document.getElementById('themeIcon'),
+          btnNewRun: document.getElementById('btnNewRun'),
+          btnNewRunLabel: document.getElementById('btnNewRunLabel'),
+          btnViewGrid: document.getElementById('btnViewGrid'),
+          btnViewDetails: document.getElementById('btnViewDetails'),
+          btnOpenAchievements: document.getElementById('btnOpenAchievements'),
+          badgeGamerscore: document.getElementById('badgeGamerscore'),
+          btnOpenLeaderboards: document.getElementById('btnOpenLeaderboards'),
+          btnNavBack: document.getElementById('btnNavBack'),
+          btnNavForward: document.getElementById('btnNavForward'),
+          btnNavUp: document.getElementById('btnNavUp'),
+          btnNavRoot: document.getElementById('btnNavRoot'),
+          breadcrumbTrail: document.getElementById('breadcrumbTrail'),
+          searchInput: document.getElementById('searchInput'),
+          bannerContainer: document.getElementById('bannerContainer'),
+          bannerIcon: document.getElementById('bannerIcon'),
+          bannerTitle: document.getElementById('bannerTitle'),
+          bannerSubtitle: document.getElementById('bannerSubtitle'),
+          bannerActions: document.getElementById('bannerActions'),
+          sidebarTree: document.getElementById('sidebarTree'),
+          sidebarPxBadge: document.getElementById('sidebarPxBadge'),
+          sidebarPxGamertag: document.getElementById('sidebarPxGamertag'),
+          sidebarTitleId: document.getElementById('sidebarTitleId'),
+          sidebarTitleWarning: document.getElementById('sidebarTitleWarning'),
+          btnSidebarSync: document.getElementById('btnSidebarSync'),
+          mainContentPane: document.getElementById('mainContentPane'),
+          inspectorTypeTag: document.getElementById('inspectorTypeTag'),
+          inspectorBody: document.getElementById('inspectorBody'),
+          statusItemCount: document.getElementById('statusItemCount'),
+          statusSelectionInfo: document.getElementById('statusSelectionInfo'),
+          statusStorageSync: document.getElementById('statusStorageSync'),
+          modalBackdrop: document.getElementById('modalBackdrop'),
+          modalTitle: document.getElementById('modalTitle'),
+          modalContent: document.getElementById('modalContent'),
+          btnCloseModal: document.getElementById('btnCloseModal')
+        };
+      }
+
+      initTheme() {
+        const savedTheme = localStorage.getItem('folgame_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+          this.dom.themeIcon.textContent = '☀️';
+        } else {
+          document.documentElement.classList.remove('dark');
+          this.dom.themeIcon.textContent = '🌙';
+        }
+      }
+
+      async initApp() {
+        this.px.onSessionExpired = () => {
+          this.updatePxChrome();
+          this.showBanner('warning', 'PX Live Session Expired', 'Your session expired (401). Sign in again to sync achievements & storage.');
+        };
+
+        this.renderAll();
+        this.startClockTimer();
+        this.startAdPopupSpawner();
+        this.updateAdsButton();
+
+        try {
+          await this.px.checkCapabilities();
+          if (this.px.isAuthenticated()) {
+            await this.px.fetchMe();
+            await this.syncFromPXLive();
+          }
+        } catch (err) {
+          this.pxStatusMessage = err.message;
+        } finally {
+          this.updatePxChrome();
+        }
+      }
+
+      updateAdsButton() {
+        if (!this.dom.adsIcon) return;
+        this.dom.adsIcon.textContent = this.adsEnabled ? '🪟 Ads: ON' : '🛡️ Ads: OFF';
+      }
+
+      startAdPopupSpawner() {
+        if (this.adSpawnerInterval) clearInterval(this.adSpawnerInterval);
+        this.adSpawnerInterval = setInterval(() => {
+          if (!this.adsEnabled || this.game.status !== 'playing') return;
+          if (this.activeAdCount >= 3) return;
+          const chance = Math.min(0.65, 0.22 + this.game.round * 0.006);
+          if (Math.random() < chance) {
+            this.spawnAnnoyingAdPopup();
+          }
+        }, 7500);
+      }
+
+      spawnAnnoyingAdPopup() {
+        const ads = [
+          {
+            title: '⚠️ SYSTEM32_ALERT.EXE',
+            headline: 'YOUR PC HAS 427 VIRUSES!',
+            body: 'Immediate registry purge required. Download FREE_RAM_BOOSTER_2026.SCR now?',
+            cta: 'Download Fix',
+            bg: '#fef08a',
+            header: '#991b1b'
+          },
+          {
+            title: '🎉 CONGRATULATIONS VISITOR!',
+            headline: 'WIN 1,000,000 FREE ROBUX / V-BUCKS!',
+            body: 'Your IP address was randomly selected in FOLGAME directory #09.',
+            cta: 'Claim Prize',
+            bg: '#dbeafe',
+            header: '#1d4ed8'
+          },
+          {
+            title: '💻 WINDOWS 12 PRO UPGRADE',
+            headline: 'STOP USING CLASSIC EXPLORER!',
+            body: 'Activate AI Clippy++ Telemetry for only $99.99/month.',
+            cta: 'Install Now',
+            bg: '#f3e8ff',
+            header: '#6b21a8'
+          },
+          {
+            title: '🔥 HOT SINGLES IN C:\\TEMP',
+            headline: 'CORRUPTED_THUMBNAILS.DLL WANTS TO CHAT',
+            body: '3 unread messages in your Recycle Bin.',
+            cta: 'Open Chat',
+            bg: '#ffe4e6',
+            header: '#be123c'
+          }
+        ];
+        const ad = ads[Math.floor(Math.random() * ads.length)];
+        this.activeAdCount += 1;
+        this.sound.playAdPopup();
+
+        const popup = document.createElement('div');
+        const leftPct = 8 + Math.floor(Math.random() * 58);
+        const topPct = 14 + Math.floor(Math.random() * 54);
+        popup.className = 'ad-popup-window ad-popup-shake pointer-events-auto absolute w-72 sm:w-80 text-black';
+        popup.style.left = `${leftPct}%`;
+        popup.style.top = `${topPct}%`;
+        popup.style.backgroundColor = ad.bg;
+
+        popup.innerHTML = `
+          <div class="px-2 py-1 text-white text-[11px] font-bold flex items-center justify-between cursor-move" style="background:${ad.header}">
+            <span class="truncate">${this.escapeHtml(ad.title)}</span>
+            <button type="button" class="ad-close-btn ml-2 px-1.5 py-0.2 bg-neutral-200 text-black font-bold text-[10px] border border-black hover:bg-red-500 hover:text-white" title="Close Ad">✕</button>
+          </div>
+          <div class="p-3 space-y-2 text-xs">
+            <div class="font-extrabold text-sm leading-tight">${this.escapeHtml(ad.headline)}</div>
+            <p class="text-[11px] leading-snug">${this.escapeHtml(ad.body)}</p>
+            <div class="flex items-center justify-between pt-1">
+              <button type="button" class="ad-fake-cta px-2.5 py-1 bg-emerald-600 text-white font-bold text-[11px] border border-black">
+                ${this.escapeHtml(ad.cta)}
+              </button>
+              <button type="button" class="ad-close-btn text-[10px] underline text-neutral-700">
+                No thanks (close)
+              </button>
+            </div>
+          </div>
+        `;
+
+        const removePopup = () => {
+          if (!popup.isConnected) return;
+          popup.remove();
+          this.activeAdCount = Math.max(0, this.activeAdCount - 1);
+        };
+
+        popup.querySelectorAll('.ad-close-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.sound.playClick();
+            removePopup();
+          });
+        });
+
+        const fakeCta = popup.querySelector('.ad-fake-cta');
+        if (fakeCta) {
+          fakeCta.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.sound.playAdPopup();
+            this.showToast('info', 'Adware Blocked!', 'Fake installer rejected by FOLGAME sandbox. Click ✕ to dismiss.');
+            if (this.activeAdCount < 3) {
+              setTimeout(() => this.spawnAnnoyingAdPopup(), 350);
+            }
+          });
+        }
+
+        this.dom.adPopupLayer.appendChild(popup);
+      }
+
+      startClockTimer() {
+        if (this.timerInterval) clearInterval(this.timerInterval);
+        this.timerInterval = setInterval(() => {
+          if (this.game.status === 'playing' && this.game.runStartTime > 0) {
+            this.game.elapsedSeconds = Math.floor((Date.now() - this.game.runStartTime) / 1000);
+            const mins = String(Math.floor(this.game.elapsedSeconds / 60)).padStart(2, '0');
+            const secs = String(this.game.elapsedSeconds % 60).padStart(2, '0');
+            this.dom.hudTimer.textContent = `${mins}:${secs}`;
+          }
+        }, 500);
+      }
+
+      bindEvents() {
+        this.dom.btnToggleTheme.addEventListener('click', () => {
+          const isDark = document.documentElement.classList.toggle('dark');
+          localStorage.setItem('folgame_theme', isDark ? 'dark' : 'light');
+          this.dom.themeIcon.textContent = isDark ? '☀️' : '🌙';
+          this.sound.playClick();
+        });
+
+        this.dom.btnToggleSound.addEventListener('click', () => {
+          this.sound.enabled = !this.sound.enabled;
+          this.dom.soundIcon.textContent = this.sound.enabled ? '🔊' : '🔇';
+          if (this.sound.enabled) this.sound.playClick();
+        });
+
+        this.dom.btnToggleAds.addEventListener('click', () => {
+          this.adsEnabled = !this.adsEnabled;
+          localStorage.setItem('folgame_ads_enabled', String(this.adsEnabled));
+          this.updateAdsButton();
+          if (!this.adsEnabled) {
+            this.dom.adPopupLayer.innerHTML = '';
+            this.activeAdCount = 0;
+            this.showToast('info', 'Popup Blocker Active', 'Annoying desktop ad popups muted.');
+          } else {
+            this.spawnAnnoyingAdPopup();
+          }
+        });
+
+        this.dom.btnNavForward.addEventListener('click', () => {
+          if (this.game.goForward()) {
+            this.sound.playClick();
+            this.searchQuery = '';
+            this.dom.searchInput.value = '';
+            this.renderAll();
+          }
+        });
+
+        this.dom.btnNavUp.addEventListener('click', () => {
+          if (this.game.goUp()) {
+            this.sound.playClick();
+            this.searchQuery = '';
+            this.dom.searchInput.value = '';
+            this.renderAll();
+          }
+        });
+
+        this.dom.btnNavRoot.addEventListener('click', () => {
+          if (this.game.rootNode) {
+            this.game.navigateToFolder('root', true);
+            this.sound.playClick();
+            this.searchQuery = '';
+            this.dom.searchInput.value = '';
+            this.renderAll();
+          }
+        });
+
+        this.dom.searchInput.addEventListener('input', (e) => {
+          this.searchQuery = e.target.value.trim().toLowerCase();
+          this.renderMainPane();
+        });
+
+        this.dom.btnOpenPxModal.addEventListener('click', () => {
+          this.sound.playClick();
+          this.openPXLiveModal();
+        });
+
+        this.dom.btnSidebarSync.addEventListener('click', () => {
+          this.sound.playClick();
+          this.openPXLiveModal();
+        });
+
+        this.dom.btnOpenAchievements.addEventListener('click', () => {
+          this.sound.playClick();
+          this.openAchievementsModal();
+        });
+
+        this.dom.btnOpenLeaderboards.addEventListener('click', () => {
+          this.sound.playClick();
+          this.openLeaderboardsModal();
+        });
+
+        this.dom.btnUsePotionLuck.addEventListener('click', () => this.activatePotion('luck_2x'));
+        this.dom.btnUsePotionXray.addEventListener('click', () => this.activatePotion('xray_unsafe'));
+        this.dom.btnUsePotionDefusal.addEventListener('click', () => this.activatePotion('defusal_elixir'));
+
+        this.dom.btnTestPotionDrop.addEventListener('click', () => {
+          const drop = this.game.grantRandomPotion();
+          this.sound.playPotion();
+          this.showToast('potion', `RARE 1% DROP: ${drop.potion.name}!`, drop.potion.description);
+          this.processPostActionSync(drop.newlyUnlocked, false);
+          this.renderAll();
+        });
+
+        this.dom.btnCloseModal.addEventListener('click', () => this.closeModal());
+        this.dom.modalBackdrop.addEventListener('click', (e) => {
+          if (e.target === this.dom.modalBackdrop) this.closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (!this.dom.modalBackdrop.classList.contains('hidden')) {
+            if (e.key === 'Escape') this.closeModal();
+            return;
+          }
+          if (document.activeElement === this.dom.searchInput) {
+            if (e.key === 'Escape') {
+              this.dom.searchInput.value = '';
+              this.searchQuery = '';
+              this.dom.searchInput.blur();
+              this.renderMainPane();
+            }
+            return;
+          }
+
+          if (e.key === 'm' || e.key === 'M') {
+            this.dom.btnToggleSound.click();
+            return;
+          }
+          if (e.key === 'a' || e.key === 'A') {
+            this.dom.btnToggleAds.click();
+            return;
+          }
+          if (e.key === '2') {
+            this.activatePotion('xray_unsafe');
+            return;
+          }
+          if (e.key === '3') {
+            this.activatePotion('defusal_elixir');
+            return;
+          }
+
+          if (this.game.status === 'start') {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              this.beginRun();
+            }
+            return;
+          }
+
+          if (e.key === 'Backspace') {
+            e.preventDefault();
+            if (this.game.goUp()) {
+              this.sound.playClick();
+              this.renderAll();
+            }
+            return;
+          }
+
+          const current = this.game.getCurrentFolder();
+          if (!current || current.children.length === 0) return;
+
+          const items = this.getFilteredChildren(current);
+          if (items.length === 0) return;
+
+          let idx = items.findIndex(f => f.id === this.game.selectedFolderId);
+          if (idx < 0) idx = 0;
+
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const nextIdx = (idx + 1) % items.length;
+            this.game.selectedFolderId = items[nextIdx].id;
+            this.sound.playClick();
+            this.renderMainPane();
+            this.renderInspectorForSelection();
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prevIdx = (idx - 1 + items.length) % items.length;
+            this.game.selectedFolderId = items[prevIdx].id;
+            this.sound.playClick();
+            this.renderMainPane();
+            this.renderInspectorForSelection();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            this.handleFolderOpen(items[idx].id);
+          }
+        });
+      }
+
+      beginRun() {
+        this.hideBanner();
+        this.searchQuery = '';
+        this.dom.searchInput.value = '';
+        this.game.startNewRun();
+        this.renderAll();
+        this.syncPresence(`Playing FOLGAME — Round ${this.game.round}`);
+      }
+
+      advanceNextRound() {
+        this.hideBanner();
+        this.searchQuery = '';
+        this.dom.searchInput.value = '';
+        this.game.generateRoundTree(this.game.round + 1);
+        this.renderAll();
+        this.syncPresence(`Playing FOLGAME — Round ${this.game.round}`);
+      }
+
+      activatePotion(potionId) {
+        const res = this.game.usePotion(potionId);
+        if (!res.ok) {
+          this.showToast('info', 'Cannot Use Potion', res.error);
+          return;
+        }
+        this.sound.playPotion();
+        this.showBanner('safe', 'POTION ACTIVATED', res.summary);
+        this.processPostActionSync(res.newlyUnlocked || [], false);
+        this.renderAll();
+      }
+
+      showToast(kind, title, subtitle) {
+        const el = document.createElement('div');
+        const borderTone = kind === 'achievement'
+          ? 'border-emerald-500 bg-neutral-900 text-white'
+          : kind === 'potion'
+            ? 'border-purple-500 bg-neutral-900 text-white'
+            : 'border-blue-500 bg-neutral-900 text-white';
+        const icon = kind === 'achievement' ? '🏆' : kind === 'potion' ? '🧪' : 'ℹ️';
+
+        el.className = `pointer-events-auto p-3 border-l-4 ${borderTone} shadow-xl flex items-start gap-2.5 text-xs transition-opacity duration-300`;
+        el.innerHTML = `
+          <span class="text-lg leading-none">${icon}</span>
+          <div class="min-w-0">
+            <div class="font-bold uppercase tracking-wider text-[11px]">${this.escapeHtml(title)}</div>
+            <div class="text-neutral-300 mt-0.5 leading-snug">${this.escapeHtml(subtitle)}</div>
+          </div>
+        `;
+        this.dom.toastStack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 350);
+        }, 4200);
+      }
+
+      handleFolderOpen(folderId) {
+        const result = this.game.openFolder(folderId);
+        if (!result) return;
+
+        if (result.droppedPotion) {
+          this.sound.playPotion();
+          this.showToast(
+            'potion',
+            `1% RARE DROP: ${result.droppedPotion.name}!`,
+            result.droppedPotion.description
+          );
+        }
+
+        if (result.type === 'safe') {
+          if (!result.droppedPotion) this.sound.playSafe();
+          const dropNote = result.droppedPotion ? ` • 🧪 Found rare ${result.droppedPotion.name}!` : '';
+          this.showBanner(
+            'safe',
+            `SAFE FOLDER VERIFIED: ${result.folder.folderName}`,
+            `+${result.pointsEarned.toLocaleString()} pts (${result.folder.images.length} file${result.folder.images.length > 1 ? 's' : ''} inspected)${dropNote}`
+          );
+          this.processPostActionSync(result.newlyEarnedAchievements || [], false);
+        } else if (result.type === 'round_clear') {
+          this.sound.playVictory();
+          const isCampaignComplete = this.game.round >= this.game.maxCampaignRounds;
+          this.showBanner(
+            'victory',
+            isCampaignComplete
+              ? `CAMPAIGN VICTORY! ALL ${this.game.maxCampaignRounds} LEVELS CLEARED! (+${result.clearBonus.toLocaleString()} Bonus)`
+              : `LEVEL ${this.game.round} / ${this.game.maxCampaignRounds} CLEARED! (+${result.clearBonus.toLocaleString()} Bonus)`,
+            `All ${this.game.totalSafeInRound} safe folders in Level ${this.game.round} opened safely.`,
+            `<button id="btnBannerNextRound" type="button" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">${isCampaignComplete ? `Endless Level ${this.game.round + 1} →` : `Next Level (${this.game.round + 1}) →`}</button>`
+          );
+          const nextBtn = document.getElementById('btnBannerNextRound');
+          if (nextBtn) nextBtn.addEventListener('click', () => this.advanceNextRound());
+          this.processPostActionSync(result.newlyEarnedAchievements || [], true);
+        }
+
+        this.renderAll();
+      }
+
+      async processPostActionSync(newlyEarnedAchievementIds, submitScores) {
+        if (newlyEarnedAchievementIds.length > 0) {
+          this.sound.playAchievement();
+          newlyEarnedAchievementIds.forEach(achId => {
+            const def = FFT_TEMPLATE_CONFIG.achievements.find(a => a.id === achId);
+            if (def) {
+              this.showToast('achievement', `Achievement Unlocked (${def.gamerscore}G)`, `${def.name} — ${def.description}`);
+            }
+          });
+        }
+
+        if (!this.px.isAuthenticated() || !this.px.isTitleApproved()) {
+          this.updateGamerscoreBadge();
+          return;
+        }
+
+        try {
+          for (const achId of newlyEarnedAchievementIds) {
+            await this.px.unlockAchievement(achId);
+          }
+
+          if (!this.game.stats.unlockedAchievementIds.includes(8) && this.game.consecutiveRoundsCleared > 0) {
+            const streakPct = Math.min(99, Math.round((this.game.consecutiveRoundsCleared / 5) * 100));
+            await this.px.reportAchievementProgress(8, streakPct, {
+              streak: this.game.consecutiveRoundsCleared,
+              target: 5
+            }).catch(() => {});
+          }
+          if (!this.game.stats.unlockedAchievementIds.includes(10) && this.game.score > 0) {
+            const scorePct = Math.min(99, Math.round((this.game.score / 25000) * 100));
+            await this.px.reportAchievementProgress(10, scorePct, {
+              score: this.game.score,
+              target: 25000
+            }).catch(() => {});
+          }
+
+          if (submitScores && this.game.score > 0) {
+            await this.px.submitLeaderboardScore(1, this.game.score, 'max');
+            if (this.game.stats.fastestClearSeconds != null) {
+              await this.px.submitLeaderboardScore(2, this.game.stats.fastestClearSeconds, 'min');
+            }
+          }
+
+          await this.px.uploadTitleStorageJson('folgame_save.json', {
+            version: 1,
+            updatedAt: Date.now(),
+            stats: this.game.stats
+          });
+          this.dom.statusStorageSync.textContent = 'Storage: PX Live Synced';
+        } catch (err) {
+          this.dom.statusStorageSync.textContent = 'Storage: Sync Error';
+        } finally {
+          this.updateGamerscoreBadge();
+        }
+      }
+
+      async syncFromPXLive() {
+        if (!this.px.isAuthenticated() || !this.px.isTitleApproved()) {
+          this.updateGamerscoreBadge();
+          return;
+        }
+
+        try {
+          const remoteSave = await this.px.downloadTitleStorageJson('folgame_save.json');
+          if (remoteSave && remoteSave.stats) {
+            this.game.mergeRemoteStats(remoteSave.stats);
+          }
+
+          const achRes = await this.px.getAchievements();
+          if (achRes && Array.isArray(achRes.items)) {
+            this.remoteAchievements = achRes.items;
+            const earnedIds = achRes.items.filter(a => a.isEarned).map(a => Number(a.achievementId));
+            this.game.mergeRemoteStats({ unlockedAchievementIds: earnedIds });
+          }
+
+          for (const localId of this.game.stats.unlockedAchievementIds) {
+            const alreadyRemote = this.remoteAchievements &&
+              this.remoteAchievements.some(a => Number(a.achievementId) === localId && a.isEarned);
+            if (!alreadyRemote) {
+              await this.px.unlockAchievement(localId).catch(() => {});
+            }
+          }
+
+          await this.px.uploadTitleStorageJson('folgame_save.json', {
+            version: 1,
+            updatedAt: Date.now(),
+            stats: this.game.stats
+          });
+
+          this.dom.statusStorageSync.textContent = 'Storage: PX Live Synced';
+          this.renderHud();
+        } catch (err) {
+          this.dom.statusStorageSync.textContent = 'Storage: Local Backup';
+        }
+      }
+
+      syncPresence(richText) {
+        if (this.px.isAuthenticated() && this.px.isTitleApproved()) {
+          this.px.updatePresence(richText, 'online').catch(() => {});
+        }
+      }
+
+      showBanner(tone, title, subtitle, actionsHtml = '') {
+        const b = this.dom.bannerContainer;
+        b.classList.remove(
+          'hidden',
+          'bg-emerald-50', 'dark:bg-emerald-950/60', 'text-emerald-900', 'dark:text-emerald-100',
+          'bg-red-50', 'dark:bg-red-950/70', 'text-red-900', 'dark:text-red-100',
+          'bg-amber-50', 'dark:bg-amber-950/60', 'text-amber-900', 'dark:text-amber-100'
+        );
+
+        if (tone === 'safe' || tone === 'victory') {
+          b.classList.add('bg-emerald-50', 'dark:bg-emerald-950/60', 'text-emerald-900', 'dark:text-emerald-100');
+          this.dom.bannerIcon.textContent = tone === 'victory' ? '🏆' : '✅';
+        } else if (tone === 'danger') {
+          b.classList.add('bg-red-50', 'dark:bg-red-950/70', 'text-red-900', 'dark:text-red-100');
+          this.dom.bannerIcon.textContent = '⚠️';
+        } else {
+          b.classList.add('bg-amber-50', 'dark:bg-amber-950/60', 'text-amber-900', 'dark:text-amber-100');
+          this.dom.bannerIcon.textContent = 'ℹ️';
+        }
+
+        this.dom.bannerTitle.textContent = title;
+        this.dom.bannerSubtitle.textContent = subtitle;
+        this.dom.bannerActions.innerHTML = actionsHtml;
+      }
+
+      hideBanner() {
+        this.dom.bannerContainer.classList.add('hidden');
+      }
+
+      updatePxChrome() {
+        const authed = this.px.isAuthenticated();
+        const approved = this.px.isTitleApproved();
+
+        this.dom.sidebarTitleId.textContent = this.px.titleId;
+
+        if (authed && this.px.user) {
+          this.dom.pxStatusDot.className = approved
+            ? 'w-2 h-2 rounded-full bg-emerald-500'
+            : 'w-2 h-2 rounded-full bg-amber-500';
+          this.dom.pxHeaderLabel.textContent = this.px.user.gamertag || 'Signed In';
+          this.dom.sidebarPxGamertag.textContent = this.px.user.gamertag || 'Signed In';
+          this.dom.sidebarPxBadge.textContent = approved ? 'ONLINE' : 'TITLE ID REQ';
+          this.dom.sidebarPxBadge.className = approved
+            ? 'px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+            : 'px-1.5 py-0.5 text-[10px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300';
+        } else {
+          this.dom.pxStatusDot.className = this.px.serviceOnline
+            ? 'w-2 h-2 rounded-full bg-blue-500'
+            : 'w-2 h-2 rounded-full bg-gray-400';
+          this.dom.pxHeaderLabel.textContent = this.px.serviceOnline ? 'PX Live: Sign In' : 'PX Live: Offline';
+          this.dom.sidebarPxGamertag.textContent = 'Guest (Offline Mode)';
+          this.dom.sidebarPxBadge.textContent = this.px.serviceOnline ? 'READY' : 'OFFLINE';
+          this.dom.sidebarPxBadge.className = 'px-1.5 py-0.5 text-[10px] font-semibold bg-gray-500/20 text-gray-700 dark:text-gray-300';
+        }
+
+        if (this.px.isTemplatePlaceholderTitleId()) {
+          this.dom.sidebarTitleWarning.textContent = 'Template Title ID A1B2C3D4 is an unapproved placeholder. Enter an approved Title ID in PX Live settings.';
+          this.dom.sidebarTitleWarning.classList.remove('hidden');
+        } else if (!approved) {
+          this.dom.sidebarTitleWarning.textContent = `Title ID ${this.px.titleId} is not in /xbl/capabilities allowedTitles.`;
+          this.dom.sidebarTitleWarning.classList.remove('hidden');
+        } else {
+          this.dom.sidebarTitleWarning.textContent = `Title ID ${this.px.titleId} verified for PX Live operations.`;
+        }
+
+        this.updateGamerscoreBadge();
+      }
+
+      updateGamerscoreBadge() {
+        const unlocked = this.game.stats.unlockedAchievementIds;
+        const localGs = FFT_TEMPLATE_CONFIG.achievements
+          .filter(a => unlocked.includes(a.id))
+          .reduce((acc, a) => acc + a.gamerscore, 0);
+        const profileGs = this.px.user && typeof this.px.user.gamerScore === 'number'
+          ? Math.max(localGs, this.px.user.gamerScore)
+          : localGs;
+        this.dom.badgeGamerscore.textContent = `${profileGs}G`;
+      }
+
+      getFilteredChildren(folder) {
+        if (!folder || !Array.isArray(folder.children)) return [];
+        if (!this.searchQuery) return folder.children;
+        return folder.children.filter(c => c.folderName.toLowerCase().includes(this.searchQuery));
+      }
+
+      renderAll() {
+        this.renderHud();
+        this.renderNavAndBreadcrumbs();
+        this.renderSidebarTree();
+        this.renderMainPane();
+        this.renderInspectorForSelection();
+      }
+
+      renderHud() {
+        this.dom.hudScore.textContent = this.game.score.toLocaleString();
+        this.dom.hudBestScore.textContent = this.game.stats.highScore.toLocaleString();
+        this.dom.hudRound.textContent = `${this.game.round}/${this.game.maxCampaignRounds}`;
+        const threat = this.game.getThreatTier(this.game.round);
+        this.dom.hudThreatTier.textContent = threat.label;
+        this.dom.hudSafeCleared.textContent = `${this.game.openedSafeInRound} / ${this.game.totalSafeInRound}`;
+
+        if (this.game.status === 'start') {
+          this.dom.roundBadgeHeader.textContent = 'READY';
+          this.dom.roundBadgeHeader.className = 'hidden sm:inline-block text-[11px] mono px-2 py-0.5 bg-blue-600 text-white font-semibold';
+          this.dom.btnNewRunLabel.textContent = 'Start Run';
+        } else if (this.game.status === 'playing') {
+          this.dom.roundBadgeHeader.textContent = `ROUND ${this.game.round}`;
+          this.dom.roundBadgeHeader.className = 'hidden sm:inline-block text-[11px] mono px-2 py-0.5 bg-blue-600 text-white font-semibold';
+          this.dom.btnNewRunLabel.textContent = 'Restart Run';
+        } else if (this.game.status === 'round_clear') {
+          this.dom.roundBadgeHeader.textContent = `ROUND ${this.game.round} CLEARED`;
+          this.dom.roundBadgeHeader.className = 'hidden sm:inline-block text-[11px] mono px-2 py-0.5 bg-emerald-600 text-white font-semibold';
+          this.dom.btnNewRunLabel.textContent = 'Restart Run';
+        } else if (this.game.status === 'gameover') {
+          this.dom.roundBadgeHeader.textContent = 'GAME OVER';
+          this.dom.roundBadgeHeader.className = 'hidden sm:inline-block text-[11px] mono px-2 py-0.5 bg-red-600 text-white font-semibold';
+          this.dom.btnNewRunLabel.textContent = 'Restart Run';
+        }
+
+        const p = this.game.stats.potions || { luck_2x: 0, xray_unsafe: 0, defusal_elixir: 0 };
+        this.dom.qtyPotionLuck.textContent = String(p.luck_2x || 0);
+        this.dom.qtyPotionXray.textContent = String(p.xray_unsafe || 0);
+        this.dom.qtyPotionDefusal.textContent = String(p.defusal_elixir || 0);
+
+        const canUse = this.game.status === 'playing';
+        this.dom.btnUsePotionLuck.disabled = !canUse || (p.luck_2x || 0) <= 0 || this.game.activeBuffs.luck2x;
+        this.dom.btnUsePotionXray.disabled = !canUse || (p.xray_unsafe || 0) <= 0 || this.game.activeBuffs.xrayUnsafe;
+        this.dom.btnUsePotionDefusal.disabled = !canUse || (p.defusal_elixir || 0) <= 0;
+
+        const badges = [];
+        if (this.game.activeBuffs.luck2x) {
+          badges.push(`<span class="px-1.5 py-0.5 mono text-[10px] font-bold bg-purple-600 text-white">🍀 2X LUCK ACTIVE</span>`);
+        }
+        if (this.game.activeBuffs.xrayUnsafe) {
+          badges.push(`<span class="px-1.5 py-0.5 mono text-[10px] font-bold bg-blue-600 text-white">👁️ X-RAY SCANNER ACTIVE</span>`);
+        }
+        if (this.game.activeBuffs.antidoteCharges > 0) {
+          badges.push(`<span class="px-1.5 py-0.5 mono text-[10px] font-bold bg-emerald-600 text-white">🛡️ ANTIDOTE (${this.game.activeBuffs.antidoteCharges})</span>`);
+        }
+        this.dom.activeBuffBadges.innerHTML = badges.join('');
+      }
+
+      renderNavAndBreadcrumbs() {
+        const isStart = this.game.status === 'start' || !this.game.rootNode;
+        this.dom.btnNavBack.disabled = isStart || !this.game.canGoBack();
+        this.dom.btnNavForward.disabled = isStart || !this.game.canGoForward();
+        const curr = isStart ? null : this.game.getCurrentFolder();
+        this.dom.btnNavUp.disabled = isStart || !curr || !curr.parentId;
+        this.dom.btnNavRoot.disabled = isStart || (curr && curr.id === 'root');
+
+        if (isStart) {
+          this.dom.breadcrumbTrail.innerHTML = `
+            <span class="font-medium">This PC</span>
+            <span class="text-[var(--text-secondary)]">&gt;</span>
+            <span class="font-semibold">FOLGAME</span>
+          `;
+          return;
+        }
+
+        const ancestors = this.game.getAncestors(this.game.currentFolderId);
+        const crumbsHtml = [
+          `<span class="font-medium text-[var(--text-secondary)]">This PC</span>`
+        ];
+        ancestors.forEach((node, idx) => {
+          const isLast = idx === ancestors.length - 1;
+          crumbsHtml.push(`<span class="text-[var(--text-secondary)]">&gt;</span>`);
+          crumbsHtml.push(
+            `<button type="button" data-crumb-id="${node.id}" class="hover:underline ${isLast ? 'font-bold text-[var(--text-primary)]' : 'font-medium text-[var(--text-secondary)]'}">${this.escapeHtml(node.folderName)}</button>`
+          );
+        });
+
+        this.dom.breadcrumbTrail.innerHTML = crumbsHtml.join('');
+        this.dom.breadcrumbTrail.querySelectorAll('[data-crumb-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-crumb-id');
+            this.game.navigateToFolder(targetId, true);
+            this.sound.playClick();
+            this.renderAll();
+          });
+        });
+      }
+
+      renderSidebarTree() {
+        if (this.game.status === 'start' || !this.game.rootNode) {
+          this.dom.sidebarTree.innerHTML = `
+            <div class="px-2 py-1.5 flex items-center gap-2 font-semibold bg-[var(--bg-selected)] border border-[var(--border-selected)]">
+              <span>📁</span>
+              <span>FOLGAME</span>
+            </div>
+            <div class="px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+              Launch FOLGAME to mount the active round directory tree.
+            </div>
+          `;
+          return;
+        }
+
+        const renderNode = (node, indent = 0) => {
+          const isCurrent = node.id === this.game.currentFolderId;
+          const xrayExposed = node.id !== 'root' && !node.opened && this.game.activeBuffs.xrayUnsafe && !node.isSafe;
+          let icon = '📁';
+          if (node.id === 'root') icon = '💻';
+          else if (node.opened) icon = node.isSafe ? '✅' : '⚠️';
+          else if (xrayExposed) icon = '👁️';
+
+          let html = `
+            <button type="button" data-tree-id="${node.id}"
+              style="padding-left: ${8 + indent * 14}px"
+              class="w-full text-left py-1 pr-2 flex items-center gap-1.5 truncate border ${isCurrent ? 'bg-[var(--bg-selected)] border-[var(--border-selected)] font-bold' : 'border-transparent hover:bg-[var(--bg-hover)]'}">
+              <span class="shrink-0">${icon}</span>
+              <span class="truncate">${this.escapeHtml(node.folderName)}</span>
+            </button>
+          `;
+          for (const child of node.children) {
+            html += renderNode(child, indent + 1);
+          }
+          return html;
+        };
+
+        this.dom.sidebarTree.innerHTML = renderNode(this.game.rootNode, 0);
+        this.dom.sidebarTree.querySelectorAll('[data-tree-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-tree-id');
+            if (id === 'root') {
+              this.game.navigateToFolder('root', true);
+              this.sound.playClick();
+              this.renderAll();
+            } else {
+              this.handleFolderOpen(id);
+            }
+          });
+        });
+      }
+
+      renderMainPane() {
+        this.dom.btnViewGrid.classList.toggle('bg-blue-50', this.viewMode === 'grid');
+        this.dom.btnViewGrid.classList.toggle('dark:bg-blue-950/40', this.viewMode === 'grid');
+        this.dom.btnViewDetails.classList.toggle('bg-blue-50', this.viewMode === 'details');
+        this.dom.btnViewDetails.classList.toggle('dark:bg-blue-950/40', this.viewMode === 'details');
+
+        if (this.game.status === 'start') {
+          this.dom.statusItemCount.textContent = '1 item';
+          this.dom.statusSelectionInfo.textContent = 'Double-click FOLGAME or press Play';
+          this.dom.mainContentPane.innerHTML = `
+            <div class="max-w-3xl mx-auto py-4 sm:py-8 space-y-6">
+              <div class="p-6 border border-[var(--border-win)] bg-[var(--bg-toolbar)] flex flex-col sm:flex-row items-center gap-6">
+                <button id="startHeroFolder" type="button" class="group p-4 border border-transparent hover:border-[var(--border-selected)] hover:bg-[var(--bg-hover)] flex flex-col items-center transition">
+                  <svg class="w-24 h-24 drop-shadow" viewBox="0 0 24 24" fill="none">
+                    <path d="M2 5C2 3.89543 2.89543 3 4 3H9.17157C9.70201 3 10.2107 3.21071 10.5858 3.58579L12 5H20C21.1046 5 22 5.89543 22 7V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V5Z" fill="#FBBF24"/>
+                    <path d="M2 8H22V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V8Z" fill="#F59E0B"/>
+                  </svg>
+                  <span class="mt-2 font-bold text-sm tracking-wide">FOLGAME</span>
+                  <span class="text-[11px] text-[var(--text-secondary)]">File Folder</span>
+                </button>
+
+                <div class="flex-1 text-center sm:text-left space-y-3">
+                  <div class="inline-block px-2 py-0.5 text-[11px] mono font-semibold bg-blue-600 text-white">DESKTOP SURVIVAL SIMULATION</div>
+                  <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">FOLGAME</h1>
+                  <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    Navigate a simulated computer directory tree. Open every <strong class="text-emerald-600 dark:text-emerald-400">SAFE</strong> folder containing the survivor archive image while avoiding <strong class="text-red-600 dark:text-red-400">UNSAFE</strong> folders containing firearm assets (whether loaded or marked <span class="mono font-semibold">NOT LOADED</span>).
+                  </p>
+                  <div class="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                    <button id="btnStartPlay" type="button" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow">
+                      ▶ Open FOLGAME &amp; Play
+                    </button>
+                    <button id="btnStartPxConfig" type="button" class="win-btn px-4 py-2.5 font-semibold text-xs sm:text-sm">
+                      PX Live Account &amp; Title ID
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Reference Cards -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <div class="p-4 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-2">
+                  <div class="font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">1. Safe Directories</div>
+                  <p class="text-[var(--text-secondary)] leading-relaxed">
+                    Verified safe folders hold 1 to 3 copies of the <em>I Survived The Japanese Tsunami, 2011</em> image asset. Clear all safe folders in a round to advance.
+                  </p>
+                </div>
+                <div class="p-4 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-2">
+                  <div class="font-bold text-red-600 dark:text-red-400 uppercase tracking-wider">2. Dangerous Directories</div>
+                  <p class="text-[var(--text-secondary)] leading-relaxed">
+                    Unsafe folders contain firearm images (<span class="mono">LOADED</span> or <span class="mono">NOT LOADED</span>). Even an unloaded firearm folder triggers an immediate Game Over.
+                  </p>
+                </div>
+                <div class="p-4 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-2">
+                  <div class="font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">3. Rare 1% Potions</div>
+                  <p class="text-[var(--text-secondary)] leading-relaxed">
+                    Safe folders have a 1% chance to drop rare potions (<span class="mono">2x Luck</span>, <span class="mono">Unsafe Scanner</span>, or <span class="mono">Antidote</span>). Press <span class="mono">1</span>, <span class="mono">2</span>, or <span class="mono">3</span> to drink.
+                  </p>
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btnStartPlay').addEventListener('click', () => this.beginRun());
+          document.getElementById('startHeroFolder').addEventListener('click', () => this.beginRun());
+          document.getElementById('btnStartPxConfig').addEventListener('click', () => this.openPXLiveModal());
+          return;
+        }
+
+        const currentFolder = this.game.getCurrentFolder();
+        const children = this.getFilteredChildren(currentFolder);
+        const totalItems = children.length + (currentFolder.opened && currentFolder.images.length > 0 ? currentFolder.images.length : 0);
+
+        this.dom.statusItemCount.textContent = `${totalItems} item${totalItems === 1 ? '' : 's'}`;
+        this.dom.statusSelectionInfo.textContent = currentFolder.id === 'root'
+          ? `Round ${this.game.round} • ${this.game.totalSafeInRound - this.game.openedSafeInRound} safe folder(s) remaining`
+          : `Viewing ${currentFolder.path}`;
+
+        let html = '';
+
+        // Game Over Summary Card
+        if (this.game.status === 'gameover' && this.game.failedFolder) {
+          const ff = this.game.failedFolder;
+          const statusText = ff.weaponStatus === 'unloaded'
+            ? 'UNLOADED (Still classified as UNSAFE)'
+            : 'LOADED (Classified as UNSAFE)';
+
+          html += `
+            <div class="mb-5 p-4 sm:p-5 border-2 border-red-600 bg-red-50/90 dark:bg-red-950/60 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="px-2 py-0.5 bg-red-600 text-white mono text-[11px] font-bold">GAME OVER — BREACH DETECTED</span>
+                  <h2 class="text-lg sm:text-xl font-bold text-red-700 dark:text-red-300 mt-1">
+                    Triggered Unsafe Folder: <span class="mono underline">${this.escapeHtml(ff.path)}</span>
+                  </h2>
+                </div>
+                <button id="btnGameOverRestart" type="button" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm">
+                  ↻ Play Again (Round 1)
+                </button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mono pt-1">
+                <div class="p-2 border border-red-300 dark:border-red-800 bg-[var(--bg-window)]">
+                  <div class="text-[var(--text-secondary)]">FINAL SCORE</div>
+                  <div class="font-bold text-base">${this.game.score.toLocaleString()}</div>
+                </div>
+                <div class="p-2 border border-red-300 dark:border-red-800 bg-[var(--bg-window)]">
+                  <div class="text-[var(--text-secondary)]">ROUND REACHED</div>
+                  <div class="font-bold text-base">${this.game.round}</div>
+                </div>
+                <div class="p-2 border border-red-300 dark:border-red-800 bg-[var(--bg-window)] col-span-2">
+                  <div class="text-[var(--text-secondary)]">WEAPON STATUS METADATA</div>
+                  <div class="font-bold text-red-600 dark:text-red-400">${statusText}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // Round Victory / Campaign Victory Card
+        if (this.game.status === 'round_clear') {
+          const isCampaignWin = this.game.round >= this.game.maxCampaignRounds;
+          html += `
+            <div class="mb-5 p-4 sm:p-5 border-2 border-emerald-600 bg-emerald-50/90 dark:bg-emerald-950/50 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span class="px-2 py-0.5 bg-emerald-600 text-white mono text-[11px] font-bold">
+                  ${isCampaignWin ? `CAMPAIGN VICTORY — ${this.game.maxCampaignRounds}+ LEVELS CLEARED` : `LEVEL ${this.game.round} / ${this.game.maxCampaignRounds} CLEARED`}
+                </span>
+                <h2 class="text-lg sm:text-xl font-bold text-emerald-800 dark:text-emerald-200 mt-1">
+                  ${isCampaignWin
+                    ? `Legendary! You conquered all ${this.game.maxCampaignRounds} levels of FOLGAME!`
+                    : `Level ${this.game.round} Complete! All ${this.game.totalSafeInRound} safe folders opened.`}
+                </h2>
+                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Current Score: <strong class="mono">${this.game.score.toLocaleString()}</strong> • Proceed to Level ${this.game.round + 1} for higher rewards and deeper folders.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnVictoryNext" type="button" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow">
+                  ${isCampaignWin ? `Endless Level ${this.game.round + 1} →` : `Continue to Level ${this.game.round + 1} →`}
+                </button>
+                ${isCampaignWin ? `<button id="btnVictoryRestart" type="button" class="win-btn px-4 py-2.5 font-bold text-xs sm:text-sm">↻ New Run</button>` : ''}
+              </div>
+            </div>
+          `;
+        }
+
+        // Subfolders Section
+        if (children.length > 0) {
+          html += `<div class="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Folders (${children.length})</div>`;
+
+          if (this.viewMode === 'grid') {
+            html += `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 mb-6">`;
+            for (const folder of children) {
+              const isSelected = folder.id === this.game.selectedFolderId;
+              const xrayExposed = !folder.opened && this.game.activeBuffs.xrayUnsafe && !folder.isSafe;
+              let statusBadge = '';
+              if (folder.opened) {
+                statusBadge = folder.isSafe
+                  ? `<span class="mt-1 px-1.5 py-0.5 text-[10px] mono font-bold bg-emerald-600 text-white">SAFE</span>`
+                  : `<span class="mt-1 px-1.5 py-0.5 text-[10px] mono font-bold bg-red-600 text-white">DANGER (${folder.weaponStatus.toUpperCase()})</span>`;
+              } else if (xrayExposed) {
+                statusBadge = `<span class="mt-1 px-1.5 py-0.5 text-[10px] mono font-bold bg-red-600/90 text-white">👁️ X-RAY: UNSAFE</span>`;
+              } else {
+                statusBadge = `<span class="mt-1 text-[10px] text-[var(--text-secondary)]">Click to open</span>`;
+              }
+
+              const folderTopColor = folder.opened
+                ? (folder.isSafe ? '#10B981' : '#EF4444')
+                : (xrayExposed ? '#F87171' : '#FBBF24');
+              const folderBottomColor = folder.opened
+                ? (folder.isSafe ? '#059669' : '#DC2626')
+                : (xrayExposed ? '#DC2626' : '#F59E0B');
+
+              html += `
+                <button type="button" data-folder-id="${folder.id}"
+                  class="win-item p-3 flex flex-col items-center text-center ${isSelected ? 'selected' : ''} ${xrayExposed ? 'border-red-500/70 bg-red-500/10' : ''}">
+                  <div class="relative">
+                    <svg class="w-14 h-14" viewBox="0 0 24 24" fill="none">
+                      <path d="M2 5C2 3.89543 2.89543 3 4 3H9.17157C9.70201 3 10.2107 3.21071 10.5858 3.58579L12 5H20C21.1046 5 22 5.89543 22 7V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V5Z" fill="${folderTopColor}"/>
+                      <path d="M2 8H22V19C22 20.1046 21.1046 21 20 21H4C2.89543 21 2 20.1046 2 19V8Z" fill="${folderBottomColor}"/>
+                    </svg>
+                    ${folder.children.length > 0 ? `<span class="absolute -bottom-1 -right-1 px-1 text-[9px] mono font-bold bg-[var(--bg-window)] border border-[var(--border-win)]">+${folder.children.length}</span>` : ''}
+                  </div>
+                  <span class="mt-2 font-semibold text-xs truncate w-full">${this.escapeHtml(folder.folderName)}</span>
+                  ${statusBadge}
+                </button>
+              `;
+            }
+            html += `</div>`;
+          } else {
+            html += `
+              <div class="border border-[var(--border-win)] mb-6 overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead class="win-toolbar text-[11px] text-[var(--text-secondary)]">
+                    <tr>
+                      <th class="py-1.5 px-3 font-semibold">Name</th>
+                      <th class="py-1.5 px-3 font-semibold">Date modified</th>
+                      <th class="py-1.5 px-3 font-semibold">Type</th>
+                      <th class="py-1.5 px-3 font-semibold">Inspection Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+            `;
+            for (const folder of children) {
+              const isSelected = folder.id === this.game.selectedFolderId;
+              const xrayExposed = !folder.opened && this.game.activeBuffs.xrayUnsafe && !folder.isSafe;
+              const statusCell = folder.opened
+                ? (folder.isSafe
+                    ? `<span class="px-1.5 py-0.5 text-[10px] mono font-bold bg-emerald-600 text-white">SAFE (${folder.images.length} files)</span>`
+                    : `<span class="px-1.5 py-0.5 text-[10px] mono font-bold bg-red-600 text-white">DANGER — ${folder.weaponStatus.toUpperCase()}</span>`)
+                : (xrayExposed
+                    ? `<span class="px-1.5 py-0.5 text-[10px] mono font-bold bg-red-600/90 text-white">👁️ X-RAY: UNSAFE</span>`
+                    : `<span class="text-[var(--text-secondary)]">Unopened</span>`);
+              html += `
+                <tr data-folder-id="${folder.id}" class="win-item cursor-pointer border-t border-[var(--border-win)] ${isSelected ? 'selected' : ''}">
+                  <td class="py-2 px-3 font-semibold flex items-center gap-2">
+                    <span>📁</span>
+                    <span>${this.escapeHtml(folder.folderName)}</span>
+                  </td>
+                  <td class="py-2 px-3 text-[var(--text-secondary)]">${this.escapeHtml(folder.modifiedAt)}</td>
+                  <td class="py-2 px-3 text-[var(--text-secondary)]">File folder${folder.children.length > 0 ? ` (+${folder.children.length} sub)` : ''}</td>
+                  <td class="py-2 px-3">${statusCell}</td>
+                </tr>
+              `;
+            }
+            html += `</tbody></table></div>`;
+          }
+        }
+
+        // Opened Folder Image Gallery Section
+        if (currentFolder.id !== 'root' && currentFolder.opened && currentFolder.images.length > 0) {
+          const isSafe = currentFolder.isSafe;
+          const badgeClass = isSafe
+            ? 'bg-emerald-600 text-white'
+            : 'bg-red-600 text-white';
+          const statusTitle = isSafe
+            ? 'SAFE FOLDER CONTENTS'
+            : `UNSAFE FOLDER CONTENTS — WEAPON STATUS: ${currentFolder.weaponStatus.toUpperCase()}`;
+
+          html += `
+            <div class="pt-2 border-t border-[var(--border-win)]">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Files in ${this.escapeHtml(currentFolder.folderName)} (${currentFolder.images.length} image${currentFolder.images.length > 1 ? 's' : ''})
+                </div>
+                <span class="px-2 py-0.5 text-[11px] mono font-bold ${badgeClass}">${statusTitle}</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          `;
+
+          currentFolder.images.forEach((imgObj, idx) => {
+            const fallbackUri = getAssetFallbackDataUri(imgObj.asset.id);
+            html += `
+              <div class="border border-[var(--border-win)] bg-[var(--bg-toolbar)] p-3 flex flex-col justify-between">
+                <div class="bg-white dark:bg-neutral-900 border border-[var(--border-win)] h-56 flex items-center justify-center overflow-hidden p-2">
+                  <img
+                    src="${this.escapeHtml(imgObj.asset.primarySrc)}"
+                    alt="${this.escapeHtml(imgObj.asset.label)}"
+                    data-alt-src="${this.escapeHtml(imgObj.asset.altSrc)}"
+                    data-fallback-src="${fallbackUri}"
+                    onerror="if(!this.dataset.triedAlt){this.dataset.triedAlt='1';this.src=this.dataset.altSrc;}else if(!this.dataset.triedFallback){this.dataset.triedFallback='1';this.src=this.dataset.fallbackSrc;}"
+                    class="max-h-full max-w-full object-contain"
+                  />
+                </div>
+                <div class="mt-2.5 space-y-1 text-xs">
+                  <div class="font-semibold truncate mono" title="${this.escapeHtml(imgObj.displayName)}">
+                    ${idx + 1}. ${this.escapeHtml(imgObj.displayName)}
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span>${imgObj.sizeKb} KB</span>
+                    <span class="mono font-semibold ${isSafe ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">
+                      ${isSafe ? 'SAFE ASSET' : `UNSAFE (${currentFolder.weaponStatus.toUpperCase()})`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+
+          html += `</div></div>`;
+        }
+
+        if (children.length === 0 && (currentFolder.id === 'root' || !currentFolder.opened)) {
+          html += `
+            <div class="py-12 text-center text-xs text-[var(--text-secondary)]">
+              This folder is empty or no items match your filter.
+            </div>
+          `;
+        }
+
+        this.dom.mainContentPane.innerHTML = html;
+
+        this.dom.mainContentPane.querySelectorAll('[data-folder-id]').forEach(el => {
+          el.addEventListener('click', () => {
+            const id = el.getAttribute('data-folder-id');
+            this.game.selectedFolderId = id;
+            this.handleFolderOpen(id);
+          });
+        });
+
+        const btnGameOverRestart = document.getElementById('btnGameOverRestart');
+        if (btnGameOverRestart) {
+          btnGameOverRestart.addEventListener('click', () => this.beginRun());
+        }
+
+        const btnVictoryNext = document.getElementById('btnVictoryNext');
+        if (btnVictoryNext) {
+          btnVictoryNext.addEventListener('click', () => this.advanceNextRound());
+        }
+
+        const btnVictoryRestart = document.getElementById('btnVictoryRestart');
+        if (btnVictoryRestart) {
+          btnVictoryRestart.addEventListener('click', () => this.beginRun());
+        }
+      }
+
+      renderInspectorForSelection() {
+        const current = this.game.getCurrentFolder();
+        if (this.game.status === 'start' || !current) {
+          this.dom.inspectorTypeTag.textContent = 'START';
+          this.dom.inspectorBody.innerHTML = `
+            <div class="space-y-2 text-center">
+              <div class="text-3xl">🖥️</div>
+              <div class="font-bold text-[var(--text-primary)]">FOLGAME Ready</div>
+              <p>Open FOLGAME to inspect directories. Metadata stays hidden until opened.</p>
+            </div>
+          `;
+          return;
+        }
+
+        if (current.id !== 'root' && current.opened) {
+          this.dom.inspectorTypeTag.textContent = current.isSafe ? 'SAFE' : 'UNSAFE';
+          const firstImg = current.images[0];
+          const fallbackUri = firstImg ? getAssetFallbackDataUri(firstImg.asset.id) : '';
+          this.dom.inspectorBody.innerHTML = `
+            <div class="w-full text-left space-y-3">
+              <div class="p-2.5 border border-[var(--border-win)] bg-[var(--bg-window)]">
+                <div class="text-[10px] uppercase text-[var(--text-secondary)]">Opened Directory</div>
+                <div class="font-bold text-sm truncate">${this.escapeHtml(current.path)}</div>
+              </div>
+              ${firstImg ? `
+                <div class="p-2 border border-[var(--border-win)] bg-white dark:bg-neutral-900 flex items-center justify-center h-44">
+                  <img
+                    src="${this.escapeHtml(firstImg.asset.primarySrc)}"
+                    alt="${this.escapeHtml(firstImg.asset.label)}"
+                    data-alt-src="${this.escapeHtml(firstImg.asset.altSrc)}"
+                    data-fallback-src="${fallbackUri}"
+                    onerror="if(!this.dataset.triedAlt){this.dataset.triedAlt='1';this.src=this.dataset.altSrc;}else if(!this.dataset.triedFallback){this.dataset.triedFallback='1';this.src=this.dataset.fallbackSrc;}"
+                    class="max-h-full max-w-full object-contain"
+                  />
+                </div>
+              ` : ''}
+              <div class="p-2.5 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-1.5 mono text-[11px]">
+                <div class="flex justify-between">
+                  <span class="text-[var(--text-secondary)]">isSafe:</span>
+                  <span class="font-bold ${current.isSafe ? 'text-emerald-600' : 'text-red-600'}">${String(current.isSafe)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--text-secondary)]">weaponStatus:</span>
+                  <span class="font-bold">${current.weaponStatus}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--text-secondary)]">images.length:</span>
+                  <span class="font-bold">${current.images.length}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[var(--text-secondary)]">depth:</span>
+                  <span class="font-bold">${current.depth}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          this.dom.inspectorTypeTag.textContent = 'SEALED';
+          this.dom.inspectorBody.innerHTML = `
+            <div class="space-y-2 text-center">
+              <div class="text-3xl">🔒</div>
+              <div class="font-bold text-[var(--text-primary)]">Metadata Sealed</div>
+              <p>Select any folder in <span class="mono">${this.escapeHtml(current.path)}</span> to open and reveal its files.</p>
+            </div>
+          `;
+        }
+      }
+
+      /**
+       * ========================================================================
+       * MODALS: PX LIVE AUTH/SETTINGS, ACHIEVEMENTS, LEADERBOARDS
+       * ========================================================================
+       */
+      openModal(title, innerHtml) {
+        this.dom.modalTitle.textContent = title;
+        this.dom.modalContent.innerHTML = innerHtml;
+        this.dom.modalBackdrop.classList.remove('hidden');
+        this.dom.modalBackdrop.classList.add('flex');
+      }
+
+      closeModal() {
+        this.dom.modalBackdrop.classList.add('hidden');
+        this.dom.modalBackdrop.classList.remove('flex');
+      }
+
+      openPXLiveModal() {
+        const authed = this.px.isAuthenticated();
+        const approved = this.px.isTitleApproved();
+        const isPlaceholder = this.px.isTemplatePlaceholderTitleId();
+
+        const allowedListHtml = this.px.allowedTitles.length > 0
+          ? this.px.allowedTitles.map(t => `<span class="mono px-1.5 py-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px]">${this.escapeHtml(t.titleId)} (${this.escapeHtml(t.titleName || '')})</span>`).join(' ')
+          : `<span class="text-[var(--text-secondary)]">None returned by /xbl/capabilities</span>`;
+
+        let accountSectionHtml = '';
+        if (authed && this.px.user) {
+          const u = this.px.user;
+          accountSectionHtml = `
+            <div class="p-3.5 border border-[var(--border-win)] bg-[var(--bg-toolbar)] space-y-2">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] uppercase text-emerald-600 dark:text-emerald-400 font-bold">Signed In to PX Live</div>
+                  <div class="text-base font-bold">${this.escapeHtml(u.gamertag || 'Player')} <span class="text-xs font-normal text-[var(--text-secondary)]">(${this.escapeHtml(u.displayName || '')})</span></div>
+                </div>
+                <button id="btnPxLogout" type="button" class="win-btn px-3 py-1.5 text-xs font-bold text-red-600">Sign Out</button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] mono pt-1">
+                <div><span class="text-[var(--text-secondary)]">XUID:</span> ${this.escapeHtml(String(u.xuid || ''))}</div>
+                <div><span class="text-[var(--text-secondary)]">Gamerscore:</span> ${Number(u.gamerScore || 0)}G</div>
+                <div><span class="text-[var(--text-secondary)]">Presence:</span> ${this.escapeHtml((u.presence && u.presence.state) || 'online')}</div>
+              </div>
+              <div class="pt-2 flex flex-wrap gap-2">
+                <button id="btnPxManualSync" type="button" class="win-btn px-3 py-1 text-xs font-semibold" ${!approved ? 'disabled' : ''}>
+                  ↻ Sync Title Storage &amp; Achievements Now
+                </button>
+                <button id="btnPxCheckQuota" type="button" class="win-btn px-3 py-1 text-xs font-semibold" ${!approved ? 'disabled' : ''}>
+                  Check Storage Quota
+                </button>
+              </div>
+            </div>
+          `;
+        } else {
+          accountSectionHtml = `
+            <form id="pxLoginForm" class="p-3.5 border border-[var(--border-win)] bg-[var(--bg-toolbar)] space-y-3">
+              <div class="font-bold text-xs uppercase tracking-wider">Sign In with FireFive / PX Live Account</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold mb-1">Username</label>
+                  <input id="pxInputUser" type="text" maxlength="32" required placeholder="FireFive username" class="win-input w-full px-2.5 py-1.5 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold mb-1">Password</label>
+                  <input id="pxInputPass" type="password" minlength="8" maxlength="128" required placeholder="Account password" class="win-input w-full px-2.5 py-1.5 text-xs" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-[var(--text-secondary)]">Endpoint: <span class="mono">POST /xbl/login</span></span>
+                <button id="btnPxSubmitLogin" type="submit" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">
+                  Sign In
+                </button>
+              </div>
+            </form>
+          `;
+        }
+
+        const html = `
+          <div class="space-y-4">
+            <div id="pxModalFeedback" class="hidden p-2.5 border text-xs"></div>
+
+            ${accountSectionHtml}
+
+            <div class="p-3.5 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-xs uppercase tracking-wider">PX Live Title ID Configuration</span>
+                <span class="mono text-[11px] px-2 py-0.5 ${approved ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-black font-bold'}">
+                  ${approved ? 'APPROVED TITLE ID' : 'UNAPPROVED / PLACEHOLDER'}
+                </span>
+              </div>
+              <p class="text-xs text-[var(--text-secondary)]">
+                Game-specific endpoints (Achievements, Leaderboards, Title Storage, Presence) require an 8-digit hexadecimal Title ID assigned to an approved integration.
+                ${isPlaceholder ? '<strong>A1B2C3D4</strong> is the unapproved placeholder from <code>pxlive_template.fft</code>.' : ''}
+              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="pxInputTitleId" type="text" maxlength="8" value="${this.escapeHtml(this.px.titleId)}" placeholder="8-char Hex (e.g. A1B2C3D4)" class="win-input mono uppercase px-2.5 py-1.5 text-xs w-40" />
+                <button id="btnSaveTitleId" type="button" class="win-btn px-3 py-1.5 text-xs font-semibold">Apply Title ID</button>
+                <button id="btnRefreshCaps" type="button" class="win-btn px-3 py-1.5 text-xs font-semibold">Verify via /capabilities</button>
+              </div>
+              <div class="text-[11px] text-[var(--text-secondary)]">
+                Service Status: <strong>${this.px.serviceOnline ? 'Online (https://firefive.hienob.ir/xbl)' : 'Unreachable / Offline'}</strong><br/>
+                Approved Titles on Service: ${allowedListHtml}
+              </div>
+            </div>
+          </div>
+        `;
+
+        this.openModal('PX Live Account & Title Configuration', html);
+
+        const showFeedback = (isError, msg) => {
+          const el = document.getElementById('pxModalFeedback');
+          if (!el) return;
+          el.className = isError
+            ? 'p-2.5 border border-red-500 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-200 text-xs'
+            : 'p-2.5 border border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 text-xs';
+          el.textContent = msg;
+        };
+
+        const loginForm = document.getElementById('pxLoginForm');
+        if (loginForm) {
+          loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const user = document.getElementById('pxInputUser').value;
+            const pass = document.getElementById('pxInputPass').value;
+            const submitBtn = document.getElementById('btnPxSubmitLogin');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Signing in...';
+            try {
+              await this.px.login(user, pass);
+              await this.px.checkCapabilities().catch(() => {});
+              await this.syncFromPXLive();
+              this.updatePxChrome();
+              this.openPXLiveModal();
+            } catch (err) {
+              showFeedback(true, err.message);
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Sign In';
+            }
+          });
+        }
+
+        const btnLogout = document.getElementById('btnPxLogout');
+        if (btnLogout) {
+          btnLogout.addEventListener('click', async () => {
+            await this.px.logout();
+            this.updatePxChrome();
+            this.openPXLiveModal();
+          });
+        }
+
+        const btnSaveTitleId = document.getElementById('btnSaveTitleId');
+        if (btnSaveTitleId) {
+          btnSaveTitleId.addEventListener('click', async () => {
+            try {
+              const val = document.getElementById('pxInputTitleId').value;
+              this.px.setTitleId(val);
+              await this.px.checkCapabilities().catch(() => {});
+              this.updatePxChrome();
+              if (this.px.isAuthenticated() && this.px.isTitleApproved()) {
+                await this.syncFromPXLive();
+              }
+              this.openPXLiveModal();
+            } catch (err) {
+              showFeedback(true, err.message);
+            }
+          });
+        }
+
+        const btnRefreshCaps = document.getElementById('btnRefreshCaps');
+        if (btnRefreshCaps) {
+          btnRefreshCaps.addEventListener('click', async () => {
+            try {
+              await this.px.checkCapabilities();
+              this.updatePxChrome();
+              this.openPXLiveModal();
+            } catch (err) {
+              showFeedback(true, err.message);
+            }
+          });
+        }
+
+        const btnManualSync = document.getElementById('btnPxManualSync');
+        if (btnManualSync) {
+          btnManualSync.addEventListener('click', async () => {
+            try {
+              await this.syncFromPXLive();
+              showFeedback(false, 'Title Storage & Achievements synchronized with PX Live.');
+            } catch (err) {
+              showFeedback(true, err.message);
+            }
+          });
+        }
+
+        const btnCheckQuota = document.getElementById('btnPxCheckQuota');
+        if (btnCheckQuota) {
+          btnCheckQuota.addEventListener('click', async () => {
+            try {
+              const q = await this.px.getStorageQuota();
+              showFeedback(false, `Quota: ${q.usedBytes} / ${q.quotaBytes} bytes used (${q.remainingBytes} bytes remaining).`);
+            } catch (err) {
+              showFeedback(true, err.message);
+            }
+          });
+        }
+      }
+
+      async openAchievementsModal() {
+        const unlockedIds = this.game.stats.unlockedAchievementIds;
+        const rowsHtml = FFT_TEMPLATE_CONFIG.achievements.map(ach => {
+          const isUnlocked = unlockedIds.includes(ach.id);
+          const displayTitle = (ach.hidden && !isUnlocked) ? 'Secret Achievement' : ach.name;
+          const displayDesc = (ach.hidden && !isUnlocked) ? 'Continue playing FOLGAME to reveal this secret objective.' : ach.description;
+
+          return `
+            <div class="p-3 border border-[var(--border-win)] ${isUnlocked ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : 'bg-[var(--bg-toolbar)] opacity-80'} flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 flex items-center justify-center border border-[var(--border-win)] bg-[var(--bg-window)] text-lg">
+                  ${isUnlocked ? '🏆' : '🔒'}
+                </div>
+                <div>
+                  <div class="font-bold text-xs sm:text-sm">${this.escapeHtml(displayTitle)}</div>
+                  <div class="text-xs text-[var(--text-secondary)]">${this.escapeHtml(displayDesc)}</div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="mono font-bold text-xs ${isUnlocked ? 'text-emerald-600 dark:text-emerald-400' : ''}">${ach.gamerscore}G</div>
+                <div class="text-[10px] uppercase font-semibold ${isUnlocked ? 'text-emerald-600' : 'text-[var(--text-secondary)]'}">
+                  ${isUnlocked ? 'Unlocked' : 'Locked'}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const totalGs = FFT_TEMPLATE_CONFIG.achievements
+          .filter(a => unlockedIds.includes(a.id))
+          .reduce((sum, a) => sum + a.gamerscore, 0);
+        const maxGs = FFT_TEMPLATE_CONFIG.achievements.reduce((sum, a) => sum + a.gamerscore, 0);
+
+        const syncNote = (this.px.isAuthenticated() && this.px.isTitleApproved())
+          ? `Connected to PX Live (Title ID: <span class="mono">${this.px.titleId}</span>)`
+          : `Offline / Unapproved Title ID mode — tracking locally until an approved PX Live Title ID is active.`;
+
+        this.openModal('FOLGAME Achievements (FFT Configuration)', `
+          <div class="flex items-center justify-between p-3 border border-[var(--border-win)] bg-[var(--bg-window)]">
+            <div class="text-xs text-[var(--text-secondary)]">${syncNote}</div>
+            <div class="mono font-bold text-sm text-emerald-600 dark:text-emerald-400">${totalGs} / ${maxGs}G</div>
+          </div>
+          <div class="space-y-2.5">${rowsHtml}</div>
+        `);
+      }
+
+      async openLeaderboardsModal() {
+        const canQueryRemote = this.px.isAuthenticated() && this.px.isTitleApproved();
+
+        this.openModal('FOLGAME Leaderboards (FFT Configuration)', `
+          <div class="space-y-4">
+            <div class="p-3 border border-[var(--border-win)] bg-[var(--bg-toolbar)] text-xs flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong>Local Best Score:</strong> <span class="mono">${this.game.stats.highScore.toLocaleString()}</span> •
+                <strong>Fastest Round Clear:</strong> <span class="mono">${this.game.stats.fastestClearSeconds != null ? this.game.stats.fastestClearSeconds + 's' : 'N/A'}</span>
+              </div>
+              <span class="mono text-[11px]">${canQueryRemote ? 'PX Live Online' : 'Offline Mode'}</span>
+            </div>
+            <div id="lbContainer" class="space-y-4 text-xs">
+              ${canQueryRemote
+                ? '<div class="py-6 text-center text-[var(--text-secondary)]">Fetching PX Live leaderboards...</div>'
+                : '<div class="p-4 border border-[var(--border-win)] text-[var(--text-secondary)]">Sign in to PX Live with an approved Title ID to view and submit global rankings for <strong>High Scores (ID 1)</strong> and <strong>Fastest Time (ID 2)</strong>.</div>'
+              }
+            </div>
+          </div>
+        `);
+
+        if (!canQueryRemote) return;
+
+        const container = document.getElementById('lbContainer');
+        try {
+          const results = await Promise.all(
+            FFT_TEMPLATE_CONFIG.leaderboards.map(lb => this.px.getLeaderboard(lb.leaderboardId))
+          );
+
+          container.innerHTML = results.map((res, idx) => {
+            const def = FFT_TEMPLATE_CONFIG.leaderboards[idx];
+            const rows = Array.isArray(res.userList) ? res.userList : [];
+            const tableRows = rows.length > 0
+              ? rows.map(r => `
+                  <tr class="border-t border-[var(--border-win)]">
+                    <td class="py-1.5 px-3 mono font-bold">#${r.rank}</td>
+                    <td class="py-1.5 px-3 font-semibold">${this.escapeHtml(r.gamertag || r.displayName || r.xuid)}</td>
+                    <td class="py-1.5 px-3 mono text-right font-bold">${this.escapeHtml(String(r.score))}</td>
+                  </tr>
+                `).join('')
+              : `<tr><td colspan="3" class="py-4 px-3 text-center text-[var(--text-secondary)]">No scores recorded yet.</td></tr>`;
+
+            return `
+              <div class="border border-[var(--border-win)]">
+                <div class="win-toolbar px-3 py-2 font-bold flex justify-between">
+                  <span>${this.escapeHtml(def.name)} (ID: ${def.leaderboardId})</span>
+                  <span class="mono text-[11px] text-[var(--text-secondary)]">Aggregation: ${def.aggregation.toUpperCase()}</span>
+                </div>
+                <table class="w-full text-left border-collapse">
+                  <thead class="text-[11px] text-[var(--text-secondary)] border-b border-[var(--border-win)]">
+                    <tr>
+                      <th class="py-1.5 px-3">Rank</th>
+                      <th class="py-1.5 px-3">Gamertag</th>
+                      <th class="py-1.5 px-3 text-right">Score</th>
+                    </tr>
+                  </thead>
+                  <tbody>${tableRows}</tbody>
+                </table>
+              </div>
+            `;
+          }).join('');
+        } catch (err) {
+          container.innerHTML = `<div class="p-3 border border-red-500 text-red-600 dark:text-red-300">${this.escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.folgameApp = new FolgameApp();
+    });
+  </script>
+</body>
+</html>
