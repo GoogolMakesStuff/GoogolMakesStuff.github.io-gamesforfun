@@ -626,6 +626,34 @@
           description: 'Reach 25,000 points in a single run',
           gamerscore: 100,
           hidden: false
+        },
+        {
+          id: 11,
+          name: 'Round 20 Champion',
+          description: 'You beat 20 rounds!',
+          gamerscore: 50,
+          hidden: false
+        },
+        {
+          id: 12,
+          name: 'Round 50 Champion',
+          description: 'You beat 50 rounds!',
+          gamerscore: 55,
+          hidden: false
+        },
+        {
+          id: 13,
+          name: 'Century of Levels',
+          description: 'You beat 100 levels total! Keep it up!',
+          gamerscore: 100,
+          hidden: false
+        },
+        {
+          id: 14,
+          name: 'Game Complete',
+          description: 'Congratulations, you have beaten the game.',
+          gamerscore: 150,
+          hidden: false
         }
       ],
       leaderboards: [
@@ -1358,6 +1386,7 @@
               fastestClearSeconds: parsed.fastestClearSeconds != null ? Number(parsed.fastestClearSeconds) : null,
               highestRound: Number(parsed.highestRound || 0),
               totalSafeOpened: Number(parsed.totalSafeOpened || 0),
+              totalRoundsCleared: Number(parsed.totalRoundsCleared || 0),
               totalRunsPlayed: Number(parsed.totalRunsPlayed || 0),
               potionsFound: Number(parsed.potionsFound || 0),
               potionsUsed: Number(parsed.potionsUsed || 0),
@@ -1375,6 +1404,7 @@
           fastestClearSeconds: null,
           highestRound: 0,
           totalSafeOpened: 0,
+          totalRoundsCleared: 0,
           totalRunsPlayed: 0,
           potionsFound: 0,
           potionsUsed: 0,
@@ -1414,6 +1444,10 @@
         }
         if (Number(remoteStats.totalSafeOpened || 0) > this.stats.totalSafeOpened) {
           this.stats.totalSafeOpened = Number(remoteStats.totalSafeOpened);
+          changed = true;
+        }
+        if (Number(remoteStats.totalRoundsCleared || 0) > this.stats.totalRoundsCleared) {
+          this.stats.totalRoundsCleared = Number(remoteStats.totalRoundsCleared);
           changed = true;
         }
         if (Number(remoteStats.totalRunsPlayed || 0) > this.stats.totalRunsPlayed) {
@@ -1766,6 +1800,7 @@
           if (roundCleared) {
             this.status = 'round_clear';
             this.consecutiveRoundsCleared += 1;
+            this.stats.totalRoundsCleared = (this.stats.totalRoundsCleared || 0) + 1;
             clearBonus = 1000 * this.round * luckMultiplier;
             this.score += clearBonus;
             if (this.score > this.stats.highScore) {
@@ -1790,6 +1825,22 @@
             if (this.consecutiveRoundsCleared >= 5 && !this.stats.unlockedAchievementIds.includes(8)) {
               this.stats.unlockedAchievementIds.push(8);
               newlyEarnedAchievements.push(8);
+            }
+            if (this.round >= 20 && !this.stats.unlockedAchievementIds.includes(11)) {
+              this.stats.unlockedAchievementIds.push(11);
+              newlyEarnedAchievements.push(11);
+            }
+            if (this.round >= 50 && !this.stats.unlockedAchievementIds.includes(12)) {
+              this.stats.unlockedAchievementIds.push(12);
+              newlyEarnedAchievements.push(12);
+            }
+            if (this.stats.totalRoundsCleared >= 100 && !this.stats.unlockedAchievementIds.includes(13)) {
+              this.stats.unlockedAchievementIds.push(13);
+              newlyEarnedAchievements.push(13);
+            }
+            if (this.round >= this.maxCampaignRounds && !this.stats.unlockedAchievementIds.includes(14)) {
+              this.stats.unlockedAchievementIds.push(14);
+              newlyEarnedAchievements.push(14);
             }
             const clearDuration = Math.max(1, Math.floor((Date.now() - this.runStartTime) / 1000));
             if (this.stats.fastestClearSeconds == null || clearDuration < this.stats.fastestClearSeconds) {
@@ -2406,6 +2457,34 @@
             await this.px.reportAchievementProgress(10, scorePct, {
               score: this.game.score,
               target: 25000
+            }).catch(() => {});
+          }
+          if (!this.game.stats.unlockedAchievementIds.includes(11) && this.game.round > 0) {
+            const r20Pct = Math.min(99, Math.round((this.game.round / 20) * 100));
+            await this.px.reportAchievementProgress(11, r20Pct, {
+              round: this.game.round,
+              target: 20
+            }).catch(() => {});
+          }
+          if (!this.game.stats.unlockedAchievementIds.includes(12) && this.game.round > 0) {
+            const r50Pct = Math.min(99, Math.round((this.game.round / 50) * 100));
+            await this.px.reportAchievementProgress(12, r50Pct, {
+              round: this.game.round,
+              target: 50
+            }).catch(() => {});
+          }
+          if (!this.game.stats.unlockedAchievementIds.includes(13) && this.game.stats.totalRoundsCleared > 0) {
+            const c100Pct = Math.min(99, Math.round((this.game.stats.totalRoundsCleared / 100) * 100));
+            await this.px.reportAchievementProgress(13, c100Pct, {
+              totalRoundsCleared: this.game.stats.totalRoundsCleared,
+              target: 100
+            }).catch(() => {});
+          }
+          if (!this.game.stats.unlockedAchievementIds.includes(14) && this.game.round > 0) {
+            const completePct = Math.min(99, Math.round((this.game.round / this.game.maxCampaignRounds) * 100));
+            await this.px.reportAchievementProgress(14, completePct, {
+              round: this.game.round,
+              target: this.game.maxCampaignRounds
             }).catch(() => {});
           }
 
