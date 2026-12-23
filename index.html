@@ -442,12 +442,12 @@
      * in case sandboxed browser origins do not serve local relative files.
      */
     const UPLOADED_ASSETS = Object.freeze({
-      SAFE_TSUNAMI: {
-        id: 'safe_tsunami',
-        fileName: 'i-survived-the-japanese-tsunami-2011-1069x1536-1993967283.webp',
-        primarySrc: 'i-survived-the-japanese-tsunami-2011-1069x1536-1993967283.jpg',
-        altSrc: 'i-survived-the-japanese-tsunami-2011-1069x1536-1993967283.webp',
-        label: 'I Survived The Japanese Tsunami, 2011 (Safe)',
+      SAFE_SURVIVOR: {
+        id: 'safe_survivor',
+        fileName: 'd0f95f3c3b4cdc243c2a7142b4be44b5531313d32ded2bf4859a973959204a1d.jpg',
+        primarySrc: 'd0f95f3c3b4cdc243c2a7142b4be44b5531313d32ded2bf4859a973959204a1d.jpg',
+        altSrc: 'survivor_safe_banner.jpg',
+        label: 'SURVIVOR (Safe)',
         classification: 'safe',
         weaponStatus: 'not_applicable'
       },
@@ -476,45 +476,43 @@
      * uploaded image asset if the browser cannot load local relative file paths.
      */
     function getAssetFallbackDataUri(assetId) {
-      if (assetId === 'safe_tsunami') {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 600">
+      if (assetId === 'safe_survivor') {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
           <defs>
-            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#35526e"/>
-              <stop offset="45%" stop-color="#a8c3d8"/>
-              <stop offset="100%" stop-color="#194466"/>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#17140d"/>
+              <stop offset="52%" stop-color="#2a291a"/>
+              <stop offset="82%" stop-color="#c27828"/>
+              <stop offset="100%" stop-color="#f59e0b"/>
             </linearGradient>
-            <linearGradient id="wave" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#1e496b"/>
-              <stop offset="65%" stop-color="#0d2b45"/>
-              <stop offset="100%" stop-color="#e0f2fe"/>
-            </linearGradient>
+            <radialGradient id="torchGlow" cx="0.9" cy="0.32" r="0.35">
+              <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+              <stop offset="45%" stop-color="#f97316" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+            </radialGradient>
           </defs>
-          <rect width="420" height="600" fill="url(#sky)"/>
-          <text x="210" y="25" text-anchor="middle" fill="#ffffff" font-family="Georgia,serif" font-size="11" font-weight="bold" letter-spacing="1.2">THE NEW YORK TIMES BESTSELLING SERIES</text>
-          <rect x="28" y="34" width="364" height="68" rx="4" fill="#b91c1c" opacity="0.88"/>
-          <text x="210" y="85" text-anchor="middle" fill="#e5e7eb" font-family="Impact,Arial Black,sans-serif" font-size="56" stroke="#7f1d1d" stroke-width="2">I SURVIVED</text>
-          <text x="34" y="130" fill="#ffffff" font-family="Arial Black,sans-serif" font-size="21" stroke="#b45309" stroke-width="0.9">THE JAPANESE</text>
-          <text x="34" y="156" fill="#ffffff" font-family="Arial Black,sans-serif" font-size="21" stroke="#b45309" stroke-width="0.9">TSUNAMI, 2011</text>
-          <!-- Cooling Towers -->
-          <path d="M225 125 L255 125 L265 235 L215 235 Z" fill="#94a3b8" opacity="0.65"/>
-          <path d="M280 125 L310 125 L320 235 L270 235 Z" fill="#94a3b8" opacity="0.65"/>
-          <path d="M335 125 L365 125 L375 235 L325 235 Z" fill="#94a3b8" opacity="0.65"/>
-          <!-- Tsunami Wave -->
-          <path d="M0 315 Q120 220 255 290 T420 265 L420 600 L0 600 Z" fill="url(#wave)"/>
-          <path d="M0 355 Q150 295 300 350 T420 330 L420 600 L0 600 Z" fill="#e0f2fe" opacity="0.88"/>
-          <!-- Tilted Utility Pole -->
-          <line x1="125" y1="220" x2="178" y2="510" stroke="#1f2937" stroke-width="7"/>
-          <line x1="95" y1="265" x2="165" y2="252" stroke="#1f2937" stroke-width="4"/>
-          <line x1="102" y1="292" x2="172" y2="279" stroke="#1f2937" stroke-width="4"/>
-          <!-- Running Boy -->
-          <circle cx="285" cy="392" r="21" fill="#1f2937"/>
-          <rect x="262" y="416" width="46" height="72" rx="8" fill="#eab308"/>
-          <rect x="268" y="488" width="34" height="45" fill="#1e293b"/>
-          <text x="34" y="535" fill="#fed7aa" font-family="Georgia,serif" font-size="18" font-weight="bold">by Lauren</text>
-          <text x="34" y="558" fill="#fed7aa" font-family="Georgia,serif" font-size="18" font-weight="bold">Tarshis</text>
-          <rect x="135" y="566" width="150" height="22" fill="#dc2626"/>
-          <text x="210" y="582" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="13" font-weight="bold" letter-spacing="2">SCHOLASTIC</text>
+          <rect width="800" height="600" fill="url(#bg)"/>
+          <rect width="800" height="600" fill="url(#torchGlow)"/>
+          <!-- Jungle Silhouette -->
+          <path d="M0 440 Q140 390 290 430 T600 410 T800 435 L800 600 L0 600 Z" fill="#1b2615"/>
+          <path d="M0 495 Q210 455 430 500 T800 480 L800 600 L0 600 Z" fill="#11190d"/>
+          <!-- Palm Trees -->
+          <path d="M350 430 Q365 270 385 160" stroke="#182112" stroke-width="10" fill="none"/>
+          <path d="M385 160 Q320 135 280 175 M385 160 Q345 105 305 115 M385 160 Q435 115 470 145 M385 160 Q445 155 475 195" stroke="#223018" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <!-- Tiki Torch -->
+          <rect x="698" y="215" width="38" height="220" rx="6" fill="#7c2d12"/>
+          <path d="M717 85 Q748 145 732 208 Q717 222 702 208 Q686 145 717 85 Z" fill="#fb923c"/>
+          <path d="M717 115 Q734 155 725 198 Q717 206 709 198 Q700 155 717 115 Z" fill="#fef08a"/>
+          <!-- Host Portrait Silhouette -->
+          <ellipse cx="605" cy="145" rx="54" ry="68" fill="#d6a07c"/>
+          <path d="M550 132 Q552 68 608 66 Q660 68 660 132 Q645 96 605 98 Q566 96 550 132 Z" fill="#291d16"/>
+          <path d="M475 430 Q495 255 560 228 L652 228 Q712 260 730 430 Z" fill="#9ca38f"/>
+          <!-- SURVIVOR Title -->
+          <text x="48" y="295" fill="#e7dec8" font-family="Impact,Arial Black,sans-serif" font-size="88" letter-spacing="4" stroke="#292524" stroke-width="2">SURVIVOR</text>
+          <!-- CBS Watermark -->
+          <circle cx="696" cy="566" r="12" fill="none" stroke="#ffffff" stroke-width="3"/>
+          <circle cx="696" cy="566" r="5" fill="#ffffff"/>
+          <text x="714" y="574" fill="#ffffff" font-family="Arial,sans-serif" font-size="24" font-weight="bold">CBS</text>
         </svg>`;
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       }
@@ -1125,10 +1123,10 @@
       constructor() {
         this.maxCampaignRounds = 120;
         this.safeHintPools = [
-          'Wave_Survivor_Logs', 'Tsunami_Archive_2011', 'Safe_Backup_Copy',
-          'Calm_Water_Photos', 'Cleared_Docs', 'Verified_Snapshot',
-          'Dry_Storage', 'Shelter_Records', 'No_Firearms_Here',
-          'Quiet_Recovery', 'Coastal_Book_Scan', 'Green_Zone_Files'
+          'Tsunami_2011_Survivor', 'Relief_Logs_2011', 'Safe_Backup_Copy',
+          'Coastal_Recovery_Docs', 'Cleared_Docs', 'Verified_Snapshot',
+          'Evacuation_Storage', 'Sendai_Archive_2011', 'No_Firearms_Here',
+          'Survival_Guide_Files', 'Emergency_Relief_Scan', 'Green_Zone_Files'
         ];
         this.loadedHintPools = [
           'Hot_Chamber_Bak', 'Live_Round_Cache', 'Armed_Vault_Dump',
@@ -1252,8 +1250,8 @@
           }
 
           const candidates = (depth === 1 && Math.random() < decoyChance)
-            ? this.shuffle([...this.decoyHintPools, ...primaryPool])
-            : this.shuffle(primaryPool);
+            ? this.shuffle([...this.decoyHintPools, ...this.folderNamePool, ...primaryPool])
+            : this.shuffle([...primaryPool, ...this.folderNamePool]);
 
           for (const base of candidates) {
             const name = depth > 1 ? `${base}_L${roundNum}_${idCounter}` : base;
@@ -1605,14 +1603,14 @@
 
         if (isSafe) {
           const safeNames = [
-            UPLOADED_ASSETS.SAFE_TSUNAMI.fileName,
-            'archive_cover_2011.webp',
-            'survivor_edition_scan.webp'
+            UPLOADED_ASSETS.SAFE_SURVIVOR.fileName,
+            'survivor_island_cast.jpg',
+            'survivor_torch_promo.jpg'
           ];
           for (let i = 0; i < count; i++) {
             images.push({
-              asset: UPLOADED_ASSETS.SAFE_TSUNAMI,
-              displayName: i === 0 ? UPLOADED_ASSETS.SAFE_TSUNAMI.fileName : safeNames[i],
+              asset: UPLOADED_ASSETS.SAFE_SURVIVOR,
+              displayName: i === 0 ? UPLOADED_ASSETS.SAFE_SURVIVOR.fileName : safeNames[i],
               sizeKb: 412 + i * 84
             });
           }
@@ -2830,7 +2828,7 @@
                 <div class="p-4 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-2">
                   <div class="font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">1. Safe Directories</div>
                   <p class="text-[var(--text-secondary)] leading-relaxed">
-                    Verified safe folders hold 1 to 3 copies of the <em>I Survived The Japanese Tsunami, 2011</em> image asset. Clear all safe folders in a round to advance.
+                    Verified safe folders hold 1 to 3 copies of the <em>SURVIVOR</em> image asset (<span class="mono">d0f95f3c...4a1d.jpg</span>). Clear all safe folders in a round to advance.
                   </p>
                 </div>
                 <div class="p-4 border border-[var(--border-win)] bg-[var(--bg-window)] space-y-2">
